@@ -216,6 +216,9 @@ still drives unconverted protocols; the Web-rule engine lives in
    and the native engine: both lose at wave 8 with cleared 7, kills 153,
    leaks 15, core 0 (native guard 10607 ticks vs Web 10741). This confirms that
    the bot's wave-8 loss is shared Web balance, not a Unity regression.
+   After the unit-anchor and bilinear-field corrections the native re-probe
+   reached the same outcome with guard 10780 vs Web 10741: the gate gap had
+   narrowed from 134 to 39 ticks (1.95s).
 - **Energy motes**: dedicated deterministic mote RNG stream spawns one every
    4.6–6.8s while in prep/wave (max 3, 10s life, 18% chance value 32 else 22)
    at a random row/colF; clicking the rendered glowing ✦ banks it. Plant/Chaos

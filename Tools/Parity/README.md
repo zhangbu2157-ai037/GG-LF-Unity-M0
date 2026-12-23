@@ -14,6 +14,7 @@ $env:GG_LF_ROOT='D:\GG-LF'; node Tools\Parity\web_multi_formation_probe.mjs 123
 Recorded reference result (seed 123): `phase=lost`, `wave=8`, `cleared=7`,
 `core=0`, `kills=153`, `leaks=15`, `walls=7`, `placed=35`, `units=46`.
 The native Unity EditMode probe for the same formation also ended `lost` at
-wave 8 with `cleared=7`, `kills=153`, `leaks=15`, `core=0` (`guard=10607` vs
-Web `guard=10741`). This confirms that the apparent bot loss is shared by the
+wave 8 with `cleared=7`, `kills=153`, `leaks=15`, `core=0` (`guard=10780` vs
+Web `guard=10741`; 39-tick gate gap after the anchor/spatial corrections).
+This confirms that the apparent bot loss is shared by the
 Web balance, not a port regression.

@@ -18,6 +18,9 @@ with "Web parity".
   both engines, with cleared=7, kills=153, leaks=15, core=0 (seed 123).
   Re-ran the Web reference probe at round 79: identical guard 10741 result,
   confirming the recorded comparison still reproduces.
+  After anchor/spatial corrections the native re-probe still ends at wave 8
+  with the same outcome and guard 10780 vs Web 10741 (39 ticks / 1.95s gap,
+  narrowed from 134 ticks), which is further evidence of shared balance.
 - **Campaign spawning smoke**: actual `StartWave` seven-pulse queues were
   driven through all ten waves; they empty, board grows 7→9→11 and Phase
   becomes Won at ClearedWave 10 (enemies are killed by the test each tick;

@@ -1094,4 +1094,14 @@ public sealed class CanonicalSimulationTests
             PlayerPrefs.Save();
         }
     }
+
+    [Test]
+    public void ScoreMatchesWebFormulaForTrackedCounters()
+    {
+        var s = new CanonicalSimulation("plant", 99u);
+        s.StatKills = 1; s.StatElites = 2; s.StatInherited = 3; s.StatModsInstalled = 4;
+        s.StatPartsCollected = 5; s.StatLeaks = 8; s.StatPrionsCleared = 6;
+        s.StatVinesPurged = 7; s.Core = 10;
+        Assert.AreEqual(413, s.Score);
+    }
 }

@@ -269,6 +269,20 @@ namespace GeneGearSim.Canonical
         public uint RngState;
         public int NextEntityId = 1;
         public string LastError = "";
+        public int StatKills, StatElites, StatInherited, StatModsInstalled, StatPartsCollected;
+        public int StatLeaks, StatPrionsCleared, StatVinesPurged, StatWavesCleared;
+
+        public int Score
+        {
+            get
+            {
+                double score = StatKills * 12 + StatElites * 60 + StatInherited * 35
+                    + StatModsInstalled * 40 + StatPartsCollected * 8 + Core * 3
+                    + StatPrionsCleared * 6 + StatVinesPurged * 10 - StatLeaks * 20
+                    + (Endless ? StatWavesCleared * 90 : 0);
+                return Math.Max(0, (int)Math.Round(score));
+            }
+        }
 
         public CanonicalSimulation(string factionId, uint seed = 0x1A2B3C4D, int? initialRows = null)
         {
@@ -727,6 +741,7 @@ namespace GeneGearSim.Canonical
             RefreshPlantSynergy();
             LastError = "";
             EmitSound("mod");
+            StatModsInstalled++;
             return true;
         }
 
@@ -1010,7 +1025,7 @@ namespace GeneGearSim.Canonical
                 cell.VineOwner = u.Id.ToString();
                 cell.VineSlow = def.VineSlow > 0 ? def.VineSlow : 0.5;
                 cell.VineRegen = def.VineRegen > 0 ? def.VineRegen : 5;
-                if (cell.Prion) ClearPrion(r, c);
+                if (cell.Prion) { ClearPrion(r, c); StatVinesPurged++; }
                 if (cell.Terrain == WebTerrain.Undefined) cell.Terrain = WebTerrain.Root;
             }
         }
@@ -1313,6 +1328,7 @@ namespace GeneGearSim.Canonical
             if (!cell.Prion) return false;
             cell.Prion = false;
             PrionTotal = Math.Max(0, PrionTotal - 1);
+            StatPrionsCleared++;
             return true;
         }
 
@@ -2152,7 +2168,11 @@ namespace GeneGearSim.Canonical
                 bool hadMods = corpse.Mods.Count > 0;
                 foreach (var modId in corpse.Mods) if (AddModPart(modId)) added++;
                 Corpses.RemoveAt(i);
-                if (hadMods && added > 0) Energy += u.Def.ReclaimEnergy > 0 ? u.Def.ReclaimEnergy : 8;
+                if (hadMods && added > 0)
+                {
+                    StatPartsCollected += added;
+                    Energy += u.Def.ReclaimEnergy > 0 ? u.Def.ReclaimEnergy : 8;
+                }
                 return;
             }
             int max = u.Def.RotClearMax > 0 ? (int)u.Def.RotClearMax : 2;
@@ -2385,6 +2405,7 @@ namespace GeneGearSim.Canonical
                         ApplyInheritedMod(e, modId);
                         chosen.Life = 0;
                         EmitSound("mod");
+                        StatInherited++;
                         return;
                     }
                 }
@@ -2415,6 +2436,7 @@ namespace GeneGearSim.Canonical
             ApplyInheritedMod(target, forged);
             target.ForgedBirth = true;
             EmitSound("inherit");
+            StatInherited++;
         }
 
         private void UpdateEnemies(double step)
@@ -2492,6 +2514,7 @@ namespace GeneGearSim.Canonical
                 {
                     Core = Math.Max(0, Core - e.CoreDmg);
                     e.Hp = 0; e.Leaked = true;
+                    StatLeaks++;
                     EmitSound("leak");
                 }
             }
@@ -2514,7 +2537,7 @@ namespace GeneGearSim.Canonical
                 e.Inherited.Add(modId);
                 ApplyInheritedMod(e, modId);
             }
-            if (take > 0) EmitSound("inherit");
+            if (take > 0) { EmitSound("inherit"); StatInherited += take; }
         }
 
         private static void ApplyInheritedMod(CanonicalEnemy e, string modId)
@@ -2988,6 +3011,11 @@ namespace GeneGearSim.Canonical
                 if (e.Alive || e.DeathProcessed) continue;
                 e.DeathProcessed = true;
                 if (!e.Leaked) EmitSound("kill");
+                if (!e.Leaked)
+                {
+                    StatKills++;
+                    if (e.Elite || e.Def.Elite) StatElites++;
+                }
                 if (!e.Leaked && FactionHas("human")) Energy += 6;
                 if (!e.Leaked && e.Def.OnDeathPrion)
                 {
@@ -3063,6 +3091,7 @@ namespace GeneGearSim.Canonical
         {
             var wave = CurrentWave();
             ClearedWave = (int)wave.Id;
+            StatWavesCleared++;
             Energy += wave.Reward;
             if (!Endless && WaveIndex >= GameData.Waves.Length - 1)
             {
@@ -3205,7 +3234,7 @@ namespace GeneGearSim.Canonical
                 picks.Add(rest[index]);
                 rest.RemoveAt(index);
             }
-            foreach (var id in picks) AddModPart(id);
+            foreach (var id in picks) if (AddModPart(id)) StatPartsCollected++;
         }
 
         public bool ExpandBoardTo(int newSize)

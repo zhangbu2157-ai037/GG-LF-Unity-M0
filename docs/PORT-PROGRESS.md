@@ -141,7 +141,14 @@ still drives unconverted protocols; the Web-rule engine lives in
    recorded exactly once per run (including loaded terminal saves). Chaos is
    locked on the title until plant, human and third each have >=1 win, with a
    locked-card explanation; the canonical start guard still enforces it.
-- Unity EditMode suite: 60 tests, all green (legacy + canonical).
+- **Run statistics and best score**: tracks kills, elite kills, inherited mods,
+   installed mods, parts collected, leaks, cleared rot cells, vine-purged rot,
+   waves cleared and core; computes the Web score formula's currently tracked
+   terms (kills/elites/inherited/mods/parts/core/rot/vines/leaks + endless
+   wave bonus), persists stats in the save, and records the per-faction best.
+   The end overlay now shows score, best, kills/elites, inherited, leaks,
+   mods installed, cleared rot and core instead of only wave/core.
+- Unity EditMode suite: 61 tests, all green (legacy + canonical).
 - **Radiance trooper waves**: `ark_rad` now selects the nearest enemy in its
    circular range and spawns a wave anchored at cast time: starts radius 0.5,
    grows 2.0 cells/s to range, damage ticks every 0.25s and each enemy is hit
@@ -157,9 +164,9 @@ still drives unconverted protocols; the Web-rule engine lives in
    interaction edge cases.
 - Observer exact riders: spatial pull fields and full stance-driven spatial
    attack envelopes.
-- Full Web profile system (multiple named 守备者 saves, best score, corruption
-   title cracks), sandbox, art and full UI parity; win/fail counters are only
-   the first progression slice.
+- Full Web profile system (multiple named 守备者 saves, energyCollected and
+   other remaining score terms, corruption title cracks), sandbox, art and
+   full UI parity.
 
 ## Next order
 

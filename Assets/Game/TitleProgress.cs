@@ -15,6 +15,18 @@ public static class TitleProgress
         return PlayerPrefs.GetInt("gg_progress_fails_" + factionId, 0);
     }
 
+    public static int Best(string factionId)
+    {
+        return PlayerPrefs.GetInt("gg_progress_best_" + factionId, 0);
+    }
+
+    public static void RecordBest(string factionId, int score)
+    {
+        if (score <= Best(factionId)) return;
+        PlayerPrefs.SetInt("gg_progress_best_" + factionId, score);
+        PlayerPrefs.Save();
+    }
+
     public static void RecordWin(string factionId)
     {
         PlayerPrefs.SetInt("gg_progress_wins_" + factionId, Wins(factionId) + 1);

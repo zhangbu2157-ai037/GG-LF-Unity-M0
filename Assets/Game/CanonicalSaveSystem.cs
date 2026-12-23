@@ -140,6 +140,8 @@ public sealed class CanonicalSaveData
     public double prionTimer, solarLastAt;
     public bool energyBrownout;
     public int warehouseCap, benchesCap;
+    public int statKills, statElites, statInherited, statModsInstalled, statPartsCollected;
+    public int statLeaks, statPrionsCleared, statVinesPurged, statWavesCleared;
     public List<string> warehouse = new List<string>();
     public List<SaveCardSlot> cards = new List<SaveCardSlot>();
     public List<SaveWebCell> cells = new List<SaveWebCell>();
@@ -221,6 +223,10 @@ public static class CanonicalSaveSystem
             energyBrownout = s.EnergyBrownout, warehouseCap = s.WarehouseCap, benchesCap = s.BenchCap,
             spawnPulseSize = s.SpawnPulseSize, spawnDone = s.SpawnDone, spawnTotal = s.SpawnTotal,
             spawnTimer = s.SpawnTimer, spawnPulseWait = s.SpawnPulseWait
+            , statKills = s.StatKills, statElites = s.StatElites, statInherited = s.StatInherited,
+            statModsInstalled = s.StatModsInstalled, statPartsCollected = s.StatPartsCollected,
+            statLeaks = s.StatLeaks, statPrionsCleared = s.StatPrionsCleared,
+            statVinesPurged = s.StatVinesPurged, statWavesCleared = s.StatWavesCleared
         };
         d.warehouse.AddRange(s.Warehouse);
         d.spawnBatches.AddRange(s.SpawnBatches);
@@ -352,6 +358,10 @@ public static class CanonicalSaveSystem
         s.SolarChain = d.solarChain; s.SolarLastAt = d.solarLastAt; s.EnergyBrownout = d.energyBrownout;
         s.PrionTimer = d.prionTimer; s.WarehouseCap = d.warehouseCap; s.BenchCap = d.benchesCap;
         s.RngState = unchecked((uint)d.rngState); s.NextEntityId = d.nextEntityId;
+        s.StatKills = d.statKills; s.StatElites = d.statElites; s.StatInherited = d.statInherited;
+        s.StatModsInstalled = d.statModsInstalled; s.StatPartsCollected = d.statPartsCollected;
+        s.StatLeaks = d.statLeaks; s.StatPrionsCleared = d.statPrionsCleared;
+        s.StatVinesPurged = d.statVinesPurged; s.StatWavesCleared = d.statWavesCleared;
         s.Warehouse.Clear();
         if (d.warehouse != null) s.Warehouse.AddRange(d.warehouse);
         s.SoundEvents.Clear();

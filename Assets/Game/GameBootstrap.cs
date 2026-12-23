@@ -148,6 +148,7 @@ public sealed partial class GameBootstrap : MonoBehaviour
                 canonResultRecorded = true;
                 if (canon.Phase == SimPhase.Won) TitleProgress.RecordWin(canon.FactionId);
                 else TitleProgress.RecordFail(canon.FactionId);
+                TitleProgress.RecordBest(canon.FactionId, canon.Score);
             }
             if (canon.Phase == SimPhase.Won && unlockedWave < 2)
             {

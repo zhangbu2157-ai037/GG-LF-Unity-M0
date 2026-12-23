@@ -121,19 +121,19 @@ public sealed class GameBootstrap : MonoBehaviour
         // 投影渲染：背景图不动，棋盘按原图石砖平台的透视梯形投影。
         // 平台四角（归一化）：TL(.303,.299) TR(.708,.299) BR(.874,.820) BL(.103,.820)
         // 行边界按透视非线性分布，列在每行内线性插值。
-        float[] rowEdge = { 0.299f, 0.365f, 0.435f, 0.515f, 0.615f, 0.820f };
+        float[] rowEdge = { 0.320f, 0.385f, 0.455f, 0.535f, 0.635f, 0.825f };
         System.Func<float, float, Vector2> Proj = (u, v) =>
         {
             float topX = Mathf.Lerp(0.303f, 0.708f, u);
             float botX = Mathf.Lerp(0.103f, 0.874f, u);
             float x = Mathf.Lerp(topX, botX, v) * Screen.width;
-            float y = Mathf.Lerp(0.299f, 0.820f, v) * Screen.height;
+            float y = Mathf.Lerp(0.320f, 0.825f, v) * Screen.height;
             return new Vector2(x, y);
         };
         System.Func<int, int, Vector2> CellCenter = (c, r) =>
         {
             float v = (rowEdge[r] + rowEdge[r + 1]) * 0.5f;
-            float vv = (v - 0.299f) / (0.820f - 0.299f);
+            float vv = (v - 0.320f) / (0.825f - 0.320f);
             return Proj((c + 0.5f) / Simulation.Cols, vv);
         };
         for (int r = 0; r < Simulation.Rows; r++)

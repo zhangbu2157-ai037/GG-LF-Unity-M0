@@ -121,6 +121,11 @@ still drives unconverted protocols; the Web-rule engine lives in
    five-slot bench with tokenized unit cards and the 回收 toggle, plus an
    adaptive log width for larger boards. The previously duplicated bench rail
    was removed. A player screenshot was checked at 1920×1080.
+- **Selected-unit detail card**: floating top-right deployed-unit panel with
+   faction glyph token, name, synergy/E, HP/SHIELD/STABILITY bars, mods,
+   attack stats, wrapped Web card description, close button and
+   「进入备战席」 action. Curvature amplifier keeps the drain slider inside this
+   card. A 1920×1080 screenshot with a selected Sprout was checked.
 - **Radiance trooper waves**: `ark_rad` now selects the nearest enemy in its
    circular range and spawns a wave anchored at cast time: starts radius 0.5,
    grows 2.0 cells/s to range, damage ticks every 0.25s and each enemy is hit

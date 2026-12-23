@@ -597,25 +597,67 @@ public sealed partial class GameBootstrap
     {
         var u = canonInspected;
         bool curve = u.Ability == "obs_curvature";
-        var r = new Rect(W - 676, H - (curve ? 170f : 128f), 330, curve ? 140f : 92f);
-        GglfUi.Box(r, new Color(.055f, .078f, .09f, .93f), GglfUi.Line);
-        GUI.Label(new Rect(r.x + 10, r.y + 4, r.width - 20, 20), u.Def.Name + "  " + u.Hp.ToString("0") + "/" + u.MaxHp.ToString("0"), Bold(GglfUi.Label));
+        var r = new Rect(W - 676, 166f, 330, curve ? 332f : 288f);
+        GglfUi.Box(r, new Color(.04f, .067f, .055f, .97f), GglfUi.Line);
+        Color fc = GglfUi.FactionColor(FactionIndex(u.Def.Faction));
+        Circle(r.x + 42, r.y + 42, 56, new Color(fc.r, fc.g, fc.b, .55f));
+        Circle(r.x + 42, r.y + 42, 48, new Color(fc.r * .32f, fc.g * .32f, fc.b * .32f, .98f));
+        DrawGlyphIcon("g:" + u.Def.Glyph, new Rect(r.x + 24, r.y + 24, 36, 36), Color.Lerp(fc, Color.white, .55f));
+        GUI.Label(new Rect(r.x + 80, r.y + 10, r.width - 110, 18), "部署单位 / DEPLOYED", GglfUi.Small);
+        GUI.Label(new Rect(r.x + 80, r.y + 28, r.width - 110, 28), u.Def.Name, Bold(GglfUi.Label));
+        if (GUI.Button(new Rect(r.xMax - 34, r.y + 8, 26, 26), "×", GglfUi.Ghost))
+        {
+            canonInspected = null;
+            return;
+        }
+        GUI.Label(new Rect(r.x + 80, r.y + 55, r.width - 110, 18),
+            "共生 " + u.SynergyLevel + "   强化 E " + u.Level, GglfUi.Small);
+        float y = r.y + 82f;
+        DrawUnitBar(r.x + 16, y, r.width - 32, "HP", u.Hp, u.MaxHp, fc); y += 23f;
+        DrawUnitBar(r.x + 16, y, r.width - 32, "SHIELD", u.ShieldHp, Math.Max(u.ShieldMax, u.ShieldHp), new Color(.40f, .72f, .90f)); y += 23f;
+        DrawUnitBar(r.x + 16, y, r.width - 32, "STABILITY", u.Stability, 100, GglfUi.Chaos); y += 28f;
         string mods = (string.IsNullOrEmpty(u.ModG) ? "—" : GameData.Mod(u.ModG).Name)
             + " / " + (string.IsNullOrEmpty(u.ModM) ? "—" : GameData.Mod(u.ModM).Name);
-        GUI.Label(new Rect(r.x + 10, r.y + 25, r.width - 20, 18), "改造 " + mods + "   稳定 " + u.Stability.ToString("0"), GglfUi.Small);
-        GUI.Label(new Rect(r.x + 10, r.y + 45, r.width - 20, 36),
-            "共生 " + u.SynergyLevel + "  攻击 " + u.Damage.ToString("0") + "  间隔 " + u.Interval.ToString("0.00") + "s  击 " + u.Range.ToString("0.0"), GglfUi.Small);
+        GUI.Label(new Rect(r.x + 16, y, r.width - 32, 18), "改造  " + mods, GglfUi.Small); y += 20f;
+        GUI.Label(new Rect(r.x + 16, y, r.width - 32, 18),
+            "攻击 " + u.Damage.ToString("0") + "   间隔 " + u.Interval.ToString("0.00") + "s   击 " + u.Range.ToString("0.0"), GglfUi.Small); y += 22f;
+        var descStyle = new GUIStyle(GglfUi.Small) { wordWrap = true };
+        float descBottom = r.yMax - (curve ? 90f : 48f);
+        GUI.Label(new Rect(r.x + 16, y, r.width - 32, descBottom - y), u.Def.Desc ?? "", descStyle);
         if (curve)
         {
             double max = u.Def.MaxDrain > 0 ? u.Def.MaxDrain : 16;
-            var slider = new Rect(r.x + 10, r.y + 69, r.width - 92, 18);
+            var slider = new Rect(r.x + 16, r.yMax - 86f, r.width - 100, 18);
             float value = GUI.HorizontalSlider(slider, (float)u.CurveDrain, 0f, (float)max);
             if (Math.Abs(value - u.CurveDrain) > 0.01f && canon.SetCurvatureDrain(u.Id, value))
                 feed.Add("曲率耗能 " + u.CurveDrain.ToString("0") + "/s，全卡冷却缩减 "
                     + Math.Min(80, (int)(u.CurveDrain * 5)).ToString() + "%");
-            GUI.Label(new Rect(r.x + r.width - 78, r.y + 69, 68, 18),
+            GUI.Label(new Rect(r.x + r.width - 82, r.yMax - 86f, 68, 18),
                 "曲率 " + u.CurveDrain.ToString("0") + "/" + max.ToString("0"), GglfUi.Small);
         }
+        var bench = new Rect(r.x + 16, r.yMax - 36f, r.width - 32, 27f);
+        GglfUi.Box(bench, GglfUi.Panel, GglfUi.Line);
+        if (GUI.Button(bench, "进入备战席", GglfUi.Ghost))
+        {
+            if (canon.BenchUnit(u.Id))
+            {
+                canonBenchUnitId = u.Id; canonCardArmed = false; canonPendingMod = null; canonInspected = null;
+                feed.Add(u.Def.Name + " 进入备战席。");
+            }
+            else feed.Add(canon.LastError);
+        }
+    }
+
+    private void DrawUnitBar(float x, float y, float width, string label, double value, double max, Color color)
+    {
+        GUI.Label(new Rect(x, y - 1, 66, 18), label, GglfUi.Small);
+        var bar = new Rect(x + 66, y + 5, width - 66 - 54, 5);
+        float frac = Mathf.Clamp01((float)(max > 0 ? value / max : 0));
+        GglfUi.Fill(bar, new Color(.07f, .11f, .11f, .95f));
+        GglfUi.Fill(new Rect(bar.x, bar.y, bar.width * frac, bar.height), color);
+        GUI.Label(new Rect(x + width - 50, y - 1, 50, 18),
+            Math.Round(value).ToString("0") + "/" + Math.Round(max).ToString("0"),
+            Center(GglfUi.Small, GglfUi.Dim));
     }
 
     private void DrawCanonicalEnd(float W, float H)

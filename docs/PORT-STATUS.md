@@ -8,7 +8,7 @@ with "Web parity".
 
 ## Verified in this iteration
 
-- **Unity EditMode suite: 91/91 passing** (re-run after the col-anchor correction;
+- **Unity EditMode suite: 92/92 passing** (re-run after the visual-corner-path update;
   see `docs/PORT-PROGRESS.md` for the feature-by-feature history).
 - **Native player build**: 0 compile errors; ran at 1920×1080; exit code 0.
   A combat screenshot showed: selected-unit detail card, 03 live hostiles,
@@ -67,9 +67,11 @@ with "Web parity".
    texture art / corruption stage styling.
 2. **Sandbox/codex**: Web's codex arena (`createSandbox`/`stepSandbox`) and its
    observation report/UI are not ported.
-3. **Movement / fields**: no step-corner path following or mid-walk rerouting.
-   The shared controller/lens/space field now uses cell-grid bilinear sampling
-   and two-axis drift; wider stance-driven spatial attack envelopes remain
+3. **Movement / fields**: redeploy rendering follows a cell-corner path, but
+   simulation still commits Row/Col to the destination immediately (no
+   intermediate combat position, occupancy path or mid-walk rerouting). The
+   shared controller/lens/space field now uses cell-grid bilinear sampling and
+   two-axis drift; wider stance-driven spatial attack envelopes remain
    approximate.
 4. **Remaining rule edges**: corruption/rot interaction edge cases; full
    spatial attack envelopes; any mechanics only covered by Web tests not yet

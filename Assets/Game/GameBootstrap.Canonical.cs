@@ -515,8 +515,8 @@ public sealed partial class GameBootstrap
                     if (unit.MoveDuration > 0 && canon.Time < unit.MoveStartTime + unit.MoveDuration)
                     {
                         double mt = Mathf.Clamp01((float)((canon.Time - unit.MoveStartTime) / unit.MoveDuration));
-                        double rf = unit.MoveFromRow + (unit.Row - unit.MoveFromRow) * mt;
-                        double cf = unit.MoveFromCol + (unit.Col - unit.MoveFromCol) * mt;
+                        var mp = CanonicalSimulation.MoveVisualPoint(unit, mt);
+                        double rf = mp.Row, cf = mp.Col;
                         ux = boardCx + (float)(cf - rf) * cellW * .5f;
                         uy = topY + (float)(rf + cf + 1) * cellH * .5f - 2f;
                     }

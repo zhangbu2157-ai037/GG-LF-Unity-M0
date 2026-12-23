@@ -26,6 +26,13 @@ namespace GeneGearSim.Canonical
         public double Cooldown;
     }
 
+    [Serializable]
+    public struct MovePoint
+    {
+        public double Row, Col;
+        public MovePoint(double row, double col) { Row = row; Col = col; }
+    }
+
     public sealed class CanonicalUnit
     {
         public int Id;
@@ -62,6 +69,7 @@ namespace GeneGearSim.Canonical
         public readonly List<RadianceWave> RadWaves = new List<RadianceWave>();
         public double MoveStartTime = -1, MoveDuration;
         public int MoveFromRow, MoveFromCol;
+        public List<MovePoint> MovePath = new List<MovePoint>();
         public bool EnergyActive = true;
         public double CurveDrain;
         public int SynergyLevel;
@@ -2583,6 +2591,95 @@ namespace GeneGearSim.Canonical
             return true;
         }
 
+        private static double MovePathLength(List<MovePoint> points)
+        {
+            double total = 0;
+            for (int i = 1; i < points.Count; i++)
+            {
+                double dr = points[i].Row - points[i - 1].Row;
+                double dc = points[i].Col - points[i - 1].Col;
+                total += Math.Sqrt(dr * dr + dc * dc);
+            }
+            return total;
+        }
+
+        private static void AddMovePoint(List<MovePoint> points, MovePoint point)
+        {
+            if (points.Count > 0)
+            {
+                var last = points[points.Count - 1];
+                if (Math.Abs(last.Row - point.Row) < 1e-9 && Math.Abs(last.Col - point.Col) < 1e-9) return;
+            }
+            points.Add(point);
+        }
+
+        private static List<MovePoint> BuildMovePath(int fromRow, int fromCol, int toRow, int toCol)
+        {
+            var start = new MovePoint(fromRow, fromCol);
+            var exits = new MovePoint[]
+            {
+                new MovePoint(fromRow - .5, fromCol - .5), new MovePoint(fromRow - .5, fromCol + .5),
+                new MovePoint(fromRow + .5, fromCol + .5), new MovePoint(fromRow + .5, fromCol - .5)
+            };
+            var entries = new MovePoint[]
+            {
+                new MovePoint(toRow - .5, toCol - .5), new MovePoint(toRow - .5, toCol + .5),
+                new MovePoint(toRow + .5, toCol + .5), new MovePoint(toRow + .5, toCol - .5)
+            };
+            List<MovePoint> best = null;
+            double bestLength = double.MaxValue;
+            foreach (var exit in exits)
+                foreach (var entry in entries)
+                {
+                    var points = new List<MovePoint>();
+                    AddMovePoint(points, start);
+                    AddMovePoint(points, exit);
+                    var corner = exit;
+                    if (Math.Abs(corner.Col - entry.Col) > 1e-9)
+                    {
+                        corner.Col = entry.Col;
+                        AddMovePoint(points, corner);
+                    }
+                    if (Math.Abs(corner.Row - entry.Row) > 1e-9)
+                    {
+                        corner.Row = entry.Row;
+                        AddMovePoint(points, corner);
+                    }
+                    AddMovePoint(points, new MovePoint(toRow, toCol));
+                    double length = MovePathLength(points);
+                    if (length < bestLength - 1e-9) { bestLength = length; best = points; }
+                }
+            if (best == null)
+            {
+                best = new List<MovePoint> { start, new MovePoint(toRow, toCol) };
+            }
+            return best;
+        }
+
+        public static MovePoint MoveVisualPoint(CanonicalUnit unit, double progress)
+        {
+            double t = Math.Max(0, Math.Min(1, progress));
+            if (unit.MovePath == null || unit.MovePath.Count < 2)
+                return new MovePoint(unit.MoveFromRow + (unit.Row - unit.MoveFromRow) * t,
+                    unit.MoveFromCol + (unit.Col - unit.MoveFromCol) * t);
+            double distance = MovePathLength(unit.MovePath) * t;
+            for (int i = 1; i < unit.MovePath.Count; i++)
+            {
+                var a = unit.MovePath[i - 1];
+                var b = unit.MovePath[i];
+                double dr = b.Row - a.Row, dc = b.Col - a.Col;
+                double length = Math.Sqrt(dr * dr + dc * dc);
+                if (length <= 1e-9) continue;
+                if (distance <= length)
+                {
+                    double f = distance / length;
+                    return new MovePoint(a.Row + dr * f, a.Col + dc * f);
+                }
+                distance -= length;
+            }
+            return unit.MovePath[unit.MovePath.Count - 1];
+        }
+
         public bool OrderUnitMove(int unitId, int row, int col)
         {
             if (Phase != SimPhase.Prep && Phase != SimPhase.Wave)
@@ -2617,6 +2714,7 @@ namespace GeneGearSim.Canonical
             double speed = unit.Def.MoveSpeed > 0 ? unit.Def.MoveSpeed : .5;
             unit.MoveFromRow = fromRow; unit.MoveFromCol = fromCol;
             unit.MoveStartTime = Time; unit.MoveDuration = Math.Max(.12, direct / speed);
+            unit.MovePath = BuildMovePath(fromRow, fromCol, row, col);
             unit.Row = row; unit.Col = col;
             RefreshPlantSynergy();
             LastError = "";

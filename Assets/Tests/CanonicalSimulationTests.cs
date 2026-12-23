@@ -1735,4 +1735,24 @@ public sealed class CanonicalSimulationTests
         for (int i = 0; i < 4; i++) s.Update(0.05);
         Assert.Less(e.Hp, 1000.0);
     }
+
+    [Test]
+    public void UnitMoveVisualPathFollowsCellCorners()
+    {
+        var s = HumanBoard();
+        Assert.IsTrue(s.TryDeploy("ark_oil", 2, 2));
+        Assert.IsTrue(s.TryDeploy("ark_infantry", 3, 0));
+        var u = s.UnitAtCell(3, 0);
+        Assert.IsTrue(s.OrderUnitMove(u.Id, 5, 2));
+        Assert.AreEqual(3, u.MovePath[0].Row, 1e-9);
+        Assert.AreEqual(0, u.MovePath[0].Col, 1e-9);
+        var end = u.MovePath[u.MovePath.Count - 1];
+        Assert.AreEqual(5, end.Row, 1e-9);
+        Assert.AreEqual(2, end.Col, 1e-9);
+        Assert.GreaterOrEqual(u.MovePath.Count, 4);
+        Assert.IsTrue(u.MovePath.Any(p => Math.Abs(p.Row - (Math.Floor(p.Row) + .5)) < 1e-9
+            || Math.Abs(p.Col - (Math.Floor(p.Col) + .5)) < 1e-9));
+        var mid = CanonicalSimulation.MoveVisualPoint(u, .5);
+        Assert.IsTrue(Math.Abs(mid.Row - 4) > 1e-6 || Math.Abs(mid.Col - 1) > 1e-6);
+    }
 }

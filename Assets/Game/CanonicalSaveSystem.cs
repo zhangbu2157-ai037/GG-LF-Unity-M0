@@ -43,6 +43,7 @@ public sealed class SaveUnit
     public double moveStartTime, moveDuration;
     public int moveFromRow, moveFromCol;
     public List<SaveShieldSource> shieldSources = new List<SaveShieldSource>();
+    public List<MovePoint> movePath = new List<MovePoint>();
 }
 
 [Serializable]
@@ -363,6 +364,7 @@ public static class CanonicalSaveSystem
             , moveStartTime = u.MoveStartTime, moveDuration = u.MoveDuration,
             moveFromRow = u.MoveFromRow, moveFromCol = u.MoveFromCol
             , shieldSources = CaptureShieldSources(u)
+            , movePath = new List<MovePoint>(u.MovePath)
         };
     }
 
@@ -402,6 +404,7 @@ public static class CanonicalSaveSystem
         if (d.shieldSources != null)
             foreach (var source in d.shieldSources)
                 unit.ShieldSources[source.sourceId] = source.given;
+        if (d.movePath != null) unit.MovePath = new List<MovePoint>(d.movePath);
         return unit;
     }
 

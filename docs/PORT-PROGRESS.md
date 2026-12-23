@@ -420,7 +420,13 @@ still drives unconverted protocols; the Web-rule engine lives in
    29.64) with a single biter alive at 56 HP, colF 3.55, AttackCooldown 0.25.
    Composition and maxHP were identical (3 amp, 3 converter, 1 rooter,
    8 sprout, 2 spore_reclaimer, 2 wood_wall; 21700), so this is a delayed
-   final kill, not a unit-stat or economy mismatch. A
+   final kill, not a unit-stat or economy mismatch. Per-unit dmg/interval/
+   synergy values match too (sprout 55/2.02 at synergy5, 45/2.33 at synergy3,
+   spore_reclaimer 10/1). Cooldown bookkeeping differs: idle native units keep
+   large negative remaining cooldowns while Web reports 0, and the busy
+   sprout at row5,col2 is 0.37s native vs 0.82s Web; readiness is equivalent
+   for the negative ones. The remaining 56 HP is a firing-order/target
+   availability timing difference still to trace. A
    retry-until-available variant
    consumed all 975 actions but diverged further at t=192.32 on a benchDeploy
    root-coverage rejection. These replays remain non-canonical diagnostics,

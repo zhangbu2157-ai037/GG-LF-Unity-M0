@@ -96,6 +96,7 @@ namespace GeneGearSim.Canonical
         public bool WeakenHpApplied;
         public string WeakenedBy;
         public double StunTimer;
+        public double BlockedTime;
         public double MarkTimer, MarkAmount;
         public double HistoryTimer;
         public readonly List<EnemyHistory> History = new List<EnemyHistory>();
@@ -2433,6 +2434,7 @@ namespace GeneGearSim.Canonical
                 double damage = e.Damage * Math.Max(0, 1 - Math.Max(0, Math.Min(0.9, e.DamageDebuff)));
                 if (e.WeakenTimer > 0) damage *= 0.7;
                 if (e.Def.Siege > 0 && blocker.MaxHp >= 350) damage *= e.Def.Siege;
+                if (e.BlockedTime > 12) damage *= Math.Min(4, 1 + (e.BlockedTime - 12) * 0.09);
                 if (HasMod(blocker, "photoskin")) damage *= 1.35;
                 DamageUnit(blocker, damage);
                 e.AttackCooldown = e.Interval;
@@ -2737,9 +2739,11 @@ namespace GeneGearSim.Canonical
                 if (blocker != null && e.ColF - cell < 0.55)
                 {
                     e.DriftRow = 0;
+                    e.BlockedTime += step;
                     EnemyDamages(e, blocker, step);
                     continue;
                 }
+                e.BlockedTime = Math.Max(0, e.BlockedTime - step * 2);
                 if (e.Def.Range > 0)
                 {
                     CanonicalUnit rangedTarget = SelectAcidTarget(e);

@@ -67,6 +67,7 @@ public sealed class SaveEnemy
     public double rotTimer, psychicTimer, executeTimer, executeLock;
     public double jamTimer, forgeTimer, regen, rotOnDeath, vineAttackTimer;
     public double slowTimer, slowFactor, damageDebuffTimer, damageDebuff, stunTimer;
+    public double blockedTime;
     public double weakenTimer;
     public bool weakenHpApplied;
     public string weakenedBy;
@@ -287,7 +288,7 @@ public static class CanonicalSaveSystem
                 regen = e.Regen, rotOnDeath = e.RotOnDeath, vineAttackTimer = e.VineAttackTimer,
                 slowTimer = e.SlowTimer, slowFactor = e.SlowFactor, damageDebuffTimer = e.DamageDebuffTimer,
                 damageDebuff = e.DamageDebuff, stunTimer = e.StunTimer, markTimer = e.MarkTimer,
-                markAmount = e.MarkAmount, historyTimer = e.HistoryTimer
+                blockedTime = e.BlockedTime, markAmount = e.MarkAmount, historyTimer = e.HistoryTimer
                 , weakenTimer = e.WeakenTimer, weakenHpApplied = e.WeakenHpApplied, weakenedBy = e.WeakenedBy
             };
             se.inherited.AddRange(e.Inherited);
@@ -460,7 +461,8 @@ public static class CanonicalSaveSystem
                     RotOnDeath = x.rotOnDeath, VineAttackTimer = x.vineAttackTimer,
                     SlowTimer = x.slowTimer, SlowFactor = x.slowFactor,
                     DamageDebuffTimer = x.damageDebuffTimer, DamageDebuff = x.damageDebuff,
-                    StunTimer = x.stunTimer, MarkTimer = x.markTimer, MarkAmount = x.markAmount,
+                    StunTimer = x.stunTimer, BlockedTime = x.blockedTime,
+                    MarkTimer = x.markTimer, MarkAmount = x.markAmount,
                     HistoryTimer = x.historyTimer, WeakenTimer = x.weakenTimer,
                     WeakenHpApplied = x.weakenHpApplied, WeakenedBy = x.weakenedBy
                 };

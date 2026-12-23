@@ -310,7 +310,11 @@ still drives unconverted protocols; the Web-rule engine lives in
    accidentally removed phased/immune allies from the human ×1.35 pinned
    bonus, unlike Web `isPinned`. The exclusion is removed from IsPinned while
    EnemyBlockerAt still skips ImmuneReality; added a regression test.
-- Unity EditMode suite: 84 tests, all green (legacy + canonical).
+- **Blocked-time hunger ramp**: enemies blocked against an ally accumulate
+   BlockedTime and decay at 2× while free. Past 12s their melee damage rises
+   by +9% per extra second, capped at ×4; BlockedTime is saved/restored. This
+   adds Web's anti-stalemate pressure. Added a hunger-ramp test.
+- Unity EditMode suite: 85 tests, all green (legacy + canonical).
 - **Mote/HUD player build check**: rebuilt and ran the current native player at
    1920×1080 after the mote, expansion-shift and drift changes. Build reported
    0 errors; the captured game frame showed the glowing ✦ energy mote on the

@@ -1588,4 +1588,23 @@ public sealed class CanonicalSimulationTests
         for (int i = 0; i < 20; i++) s.Update(0.05);
         Assert.AreEqual(959.5, e.Hp, 1e-9);
     }
+
+    [Test]
+    public void LongBlockedEnemyGainsHungerDamageRamp()
+    {
+        var s = HumanBoard();
+        Assert.IsTrue(s.TryDeploy("ark_oil", 2, 2));
+        Assert.IsTrue(s.TryDeploy("ark_infantry", 3, 0));
+        var u = s.UnitAtCell(3, 0);
+        var e = s.SpawnEnemyAt("crawler", 3, 0.4, 1000);
+        e.Speed = 0; e.Damage = 100; e.Interval = 1; e.AttackCooldown = 0;
+        s.Update(0.05);
+        Assert.AreEqual(u.MaxHp - 100, u.Hp, 1e-9);
+        Assert.Greater(e.BlockedTime, 0.0);
+        e.BlockedTime = 13;
+        e.AttackCooldown = 0;
+        double before = u.Hp;
+        s.Update(0.05);
+        Assert.AreEqual(before - 109.45, u.Hp, 1e-9);
+    }
 }

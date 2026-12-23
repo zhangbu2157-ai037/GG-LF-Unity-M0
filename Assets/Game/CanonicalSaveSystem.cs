@@ -42,6 +42,14 @@ public sealed class SaveUnit
     public double curveDrain;
     public double moveStartTime, moveDuration;
     public int moveFromRow, moveFromCol;
+    public List<SaveShieldSource> shieldSources = new List<SaveShieldSource>();
+}
+
+[Serializable]
+public sealed class SaveShieldSource
+{
+    public int sourceId;
+    public double given;
 }
 
 [Serializable]
@@ -354,14 +362,23 @@ public static class CanonicalSaveSystem
             charmPhase = u.CharmPhase, charmHealTime = u.CharmHealTime
             , moveStartTime = u.MoveStartTime, moveDuration = u.MoveDuration,
             moveFromRow = u.MoveFromRow, moveFromCol = u.MoveFromCol
+            , shieldSources = CaptureShieldSources(u)
         };
+    }
+
+    private static List<SaveShieldSource> CaptureShieldSources(CanonicalUnit u)
+    {
+        var list = new List<SaveShieldSource>();
+        foreach (var pair in u.ShieldSources)
+            list.Add(new SaveShieldSource { sourceId = pair.Key, given = pair.Value });
+        return list;
     }
 
     private static CanonicalUnit RestoreUnit(SaveUnit d)
     {
         var def = GameData.Card(d.cardId);
         if (def == null) return null;
-        return new CanonicalUnit
+        var unit = new CanonicalUnit
         {
             Id = d.id, CardId = d.cardId, Def = def, Ability = def.Ability, Row = d.row, Col = d.col,
             Size = d.size, Hp = d.hp, MaxHp = d.maxHp, Damage = d.damage, Interval = d.interval,
@@ -382,6 +399,10 @@ public static class CanonicalSaveSystem
             , MoveStartTime = d.moveStartTime, MoveDuration = d.moveDuration,
             MoveFromRow = d.moveFromRow, MoveFromCol = d.moveFromCol
         };
+        if (d.shieldSources != null)
+            foreach (var source in d.shieldSources)
+                unit.ShieldSources[source.sourceId] = source.given;
+        return unit;
     }
 
     private static CanonicalSimulation Restore(CanonicalSaveData d)

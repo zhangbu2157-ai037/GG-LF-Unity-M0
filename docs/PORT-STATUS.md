@@ -8,7 +8,7 @@ with "Web parity".
 
 ## Verified in this iteration
 
-- **Unity EditMode suite: 87/87 passing** (`TestResults.xml` from the last full
+- **Unity EditMode suite: 89/89 passing** (`TestResults.xml` from the last full
   run; see `docs/PORT-PROGRESS.md` for the feature-by-feature history).
 - **Native player build**: 0 compile errors; ran at 1920×1080; exit code 0.
   A combat screenshot showed: selected-unit detail card, 03 live hostiles,
@@ -65,9 +65,9 @@ with "Web parity".
 3. **Movement / fields**: no step-corner path following or mid-walk rerouting;
    gravity controller/lens still use direct col pull rather than the Web's
    unified bilinear acceleration field; spatial envelopes are approximate.
-4. **Remaining rule edges**: shield-source caps and corruption/rot interaction
-   edge cases; full spatial attack envelopes; any mechanics only covered by
-   Web tests not yet separately ported.
+4. **Remaining rule edges**: corruption/rot interaction edge cases; full
+   spatial attack envelopes; any mechanics only covered by Web tests not yet
+   separately ported.
 5. **UI fidelity**: many overlays/settings/end-screen variants, codex art,
    damage-type hit FX, exact typography/layout and animations are simplified.
 6. **Validation**: no successful automated real-combat clear through wave 10

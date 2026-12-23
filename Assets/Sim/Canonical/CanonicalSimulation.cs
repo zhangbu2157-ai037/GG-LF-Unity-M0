@@ -49,6 +49,7 @@ namespace GeneGearSim.Canonical
         public double VineSpring;
         public int Level;
         public double ShieldHp, ShieldMax, ShieldAuraMax;
+        public readonly Dictionary<int, double> ShieldSources = new Dictionary<int, double>();
         public double LastShieldDamageAt;
         public bool ObsHigh, ObsSpace, ObsScatter;
         public double PhaseTimer, HighDecayTimer;
@@ -1914,18 +1915,20 @@ namespace GeneGearSim.Canonical
                     if (u.Cooldown > 0) continue;
                     bool granted = false;
                     double perHit = u.Damage;
-                    double cap = perHit * 10;
                     foreach (var ally in Units)
                     {
                         if (!ally.Alive) continue;
                         if (ally == u) continue;
                         if (Math.Abs(ally.Row - u.Row) > u.Range || Math.Abs(ally.Col - u.Col) > u.Range) continue;
-                        ally.ShieldMax = Math.Max(ally.ShieldMax, cap);
-                        if (ally.ShieldHp < ally.ShieldMax)
-                        {
-                            ally.ShieldHp = Math.Min(ally.ShieldMax, ally.ShieldHp + perHit);
-                            granted = true;
-                        }
+                        double given;
+                        ally.ShieldSources.TryGetValue(u.Id, out given);
+                        double room = Math.Max(0, perHit * 10 - given);
+                        double add = Math.Min(perHit, room);
+                        if (add <= 0) continue;
+                        ally.ShieldHp += add;
+                        ally.ShieldSources[u.Id] = given + add;
+                        ally.ShieldMax = Math.Max(ally.ShieldMax, ally.ShieldHp);
+                        granted = true;
                     }
                     if (granted) { u.Cooldown = AttackDelay(u); EmitSound("shield"); }
                 }

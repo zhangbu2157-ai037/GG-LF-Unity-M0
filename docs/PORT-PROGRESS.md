@@ -324,11 +324,15 @@ still drives unconverted protocols; the Web-rule engine lives in
    visible before watching HP bars.
 - **Shieldman self-exclusion**: its periodic shield grant now skips the
    shieldman itself (matching Web `updateShieldman`'s `ally !== unit` filter);
-   nearby allies still receive the grant. Full per-source shield caps remain
-   an open parity item.
+   nearby allies still receive the grant.
 - **Shieldman regression test**: an E1 shield trooper pulse now proves it adds
    to a nearby ally's shield while leaving its own damaged shield unchanged.
-- Unity EditMode suite: 87 tests, all green (legacy + canonical).
+- **Per-source shield caps**: each ally now keeps a `ShieldSources` ledger per
+   shieldman; a giver can contribute at most `10 × its damage` total, and its
+   contribution room does not refill when the shield pool is damaged. Grants
+   remain additive across different shieldmen, and the ledger round-trips in
+   saves. Added cap and save round-trip tests.
+- Unity EditMode suite: 89 tests, all green (legacy + canonical).
 - **Mote/HUD player build check**: rebuilt and ran the current native player at
    1920×1080 after the mote, expansion-shift and drift changes. Build reported
    0 errors; the captured game frame showed the glowing ✦ energy mote on the
@@ -356,12 +360,12 @@ still drives unconverted protocols; the Web-rule engine lives in
 - Authoritative current audit (including resolved items): `docs/PORT-STATUS.md`.
 - Full acceleration fields for gravity controllers/lenses and path re-routing;
    move orders use a destination slide rather than cell-corner path animation.
-- Arkfall exact riders: exact shield source caps and corruption/rot
-   interaction edge cases.
+- Arkfall remaining riders: corruption/rot interaction edge cases and other
+   rules covered only by Web tests.
 - Observer exact riders: full stance-driven spatial attack envelopes and
    bilinear spatial-field sampling details.
-- Remaining profile gaps (variable lawn numbers, exact SVG crack art), sandbox/
-   codex, remaining score terms and full UI/art parity.
+- Remaining profile gaps (exact SVG crack art), sandbox/codex and full UI/art
+   parity.
 
 ## Next order
 

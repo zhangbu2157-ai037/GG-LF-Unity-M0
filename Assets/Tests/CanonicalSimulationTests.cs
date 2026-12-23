@@ -1652,4 +1652,53 @@ public sealed class CanonicalSimulationTests
         Assert.AreEqual(500.0, shieldman.ShieldHp, 1e-9);
         Assert.Greater(ally.ShieldHp, allyBefore);
     }
+
+    [Test]
+    public void ShieldmanPerSourceGrantCapsAtTenTimesDamage()
+    {
+        var s = HumanBoard();
+        Assert.IsTrue(s.TryDeploy("ark_oil", 2, 2));
+        Assert.IsTrue(s.TryDeploy("ark_accel", 4, 3));
+        Assert.IsTrue(s.TryDeploy("ark_amp", 5, 1));
+        Assert.IsTrue(s.TryDeploy("ark_guard", 3, 2));
+        Assert.IsTrue(s.TryDeploy("ark_infantry", 1, 0));
+        Assert.IsTrue(s.TryDeploy("ark_shieldman", 1, 1));
+        var ally = s.UnitAtCell(1, 0);
+        var shieldman = s.UnitAtCell(1, 1);
+        for (int i = 0; i < 10; i++) { shieldman.Cooldown = 0; s.Update(0.05); }
+        Assert.AreEqual(4500.0, ally.ShieldSources[shieldman.Id], 1e-9);
+        ally.ShieldHp = 1000;
+        shieldman.Cooldown = 0;
+        s.Update(0.05);
+        Assert.AreEqual(1000.0, ally.ShieldHp, 1e-9);
+    }
+
+    [Test]
+    public void SaveRoundTripPreservesShieldSourceLedger()
+    {
+        var s = HumanBoard();
+        Assert.IsTrue(s.TryDeploy("ark_oil", 2, 2));
+        Assert.IsTrue(s.TryDeploy("ark_accel", 4, 3));
+        Assert.IsTrue(s.TryDeploy("ark_amp", 5, 1));
+        Assert.IsTrue(s.TryDeploy("ark_guard", 3, 2));
+        Assert.IsTrue(s.TryDeploy("ark_infantry", 1, 0));
+        Assert.IsTrue(s.TryDeploy("ark_shieldman", 1, 1));
+        var ally = s.UnitAtCell(1, 0);
+        var shieldman = s.UnitAtCell(1, 1);
+        shieldman.Cooldown = 0;
+        s.Update(0.05);
+        double given = ally.ShieldSources[shieldman.Id];
+        Assert.Greater(given, 0.0);
+        string slot = "canonical-test-shield-ledger";
+        try
+        {
+            CanonicalSaveSystem.Save(s, slot);
+            var loaded = CanonicalSaveSystem.Load(slot);
+            Assert.IsNotNull(loaded);
+            var loadedAlly = loaded.UnitAtCell(1, 0);
+            Assert.IsNotNull(loadedAlly);
+            Assert.AreEqual(given, loadedAlly.ShieldSources[shieldman.Id], 1e-9);
+        }
+        finally { CanonicalSaveSystem.Clear(slot); }
+    }
 }

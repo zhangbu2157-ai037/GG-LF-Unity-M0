@@ -1,12 +1,13 @@
 using System.Collections.Generic;
 using UnityEngine;
 using GeneGearSim;
+using GeneGearSim.Canonical;
 
 // M1 placeholder presentation: IMGUI board. Art assets are redesigned from
 // scratch in later milestones (proposal, pending review); this layer never
 // mutates simulation state except through commands. Icons resolve through
 // ArtMap so art direction can be replaced without touching logic.
-public sealed class GameBootstrap : MonoBehaviour
+public sealed partial class GameBootstrap : MonoBehaviour
 {
     private Simulation sim;
     private ProtocolMode mode = ProtocolMode.Symbiosis;
@@ -75,8 +76,10 @@ public sealed class GameBootstrap : MonoBehaviour
 
     private void NewGame(ProtocolMode m)
     {
+        canonMode = false;
         mode = m;
         sim = new Simulation((uint)(12345 + System.Environment.TickCount % 100000), m);
+        if (modelRoot != null) modelRoot.SetActive(true);
         foreach (CardId c in System.Enum.GetValues(typeof(CardId)))
             if (Simulation.CardInMode(m, c) && c != CardId.PurgeSpore) { selected = c; break; }
         selectedMod = -1; recallMode = false; cardArmed = true; acc = 0f;
@@ -123,9 +126,28 @@ public sealed class GameBootstrap : MonoBehaviour
     }
     private void Update()
     {
-        modelTimer += Time.deltaTime;
-        if (modelTimer > 0.4f) { modelTimer = 0f; SyncModels(); }
+        if (!canonMode)
+        {
+            modelTimer += Time.deltaTime;
+            if (modelTimer > 0.4f) { modelTimer = 0f; SyncModels(); }
+        }
         if (onTitle || paused || showHelp) return;
+        if (canonMode)
+        {
+            acc += Time.deltaTime * speed;
+            while (acc >= CanonicalSimulation.DefaultStep)
+            {
+                canon.Update(CanonicalSimulation.DefaultStep);
+                acc -= (float)CanonicalSimulation.DefaultStep;
+            }
+            if (canon.Phase == SimPhase.Won && unlockedWave < 2)
+            {
+                unlockedWave = 2;
+                PlayerPrefs.SetInt("gg_m0_unlocked", unlockedWave);
+                PlayerPrefs.Save();
+            }
+            return;
+        }
         acc += Time.deltaTime * speed;
         while (acc >= Simulation.Dt) { sim.Step(); acc -= (float)Simulation.Dt; }
         if (sim.Phase == Phase.Won && unlockedWave < 2)
@@ -172,6 +194,13 @@ public sealed class GameBootstrap : MonoBehaviour
         Matrix4x4 previousMatrix = GUI.matrix;
         GUI.matrix = Matrix4x4.TRS(new Vector3(uiOffsetX, uiOffsetY, 0f), Quaternion.identity, new Vector3(uiScale, uiScale, 1f));
         HandleShortcuts();
+        if (canonMode && !onTitle)
+        {
+            DrawCanonicalGame();
+            if (showHelp) DrawHelp();
+            GUI.matrix = previousMatrix;
+            return;
+        }
         if (onTitle)
         {
             bool wasEnabled = GUI.enabled;
@@ -188,6 +217,7 @@ public sealed class GameBootstrap : MonoBehaviour
     {
         var e = Event.current;
         if (e == null) return;
+        if (canonMode && !onTitle) { HandleCanonicalShortcuts(e); return; }
         if (e.type == EventType.KeyDown)
         {
             if (e.keyCode == KeyCode.Escape)
@@ -274,7 +304,11 @@ public sealed class GameBootstrap : MonoBehaviour
         var startRect = new Rect(hx, hy + 452, 250, 50);
         GglfUi.Fill(startRect, GglfUi.FactionColor(titleMode));
         if (GUI.Button(startRect, "以" + FactionNames[titleMode] + "开始  →", GglfUi.Primary))
-        { onTitle = false; paused = false; NewGame((ProtocolMode)titleMode); feed.Clear(); feed.Add("选择下方一张卡，再点击草坪空格部署单位。"); }
+        {
+            onTitle = false; paused = false; acc = 0f; feed.Clear();
+            if (titleMode == 0) StartCanonicalGame();
+            else { canonMode = false; NewGame((ProtocolMode)titleMode); feed.Add("选择下方一张卡，再点击草坪空格部署单位。"); }
+        }
         var helpRect = new Rect(hx + 266, hy + 452, 130, 50);
         GglfUi.Box(helpRect, GglfUi.Panel, GglfUi.Line);
         if (GUI.Button(helpRect, "玩法简报", GglfUi.Ghost)) showHelp = true;

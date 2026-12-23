@@ -31,13 +31,18 @@ still drives the current `GameBootstrap`; the Web-rule engine lives in
    reclaimer corpse salvage, quarantine eat shields, photoskin vulnerability,
    blindspore slow, rootdrill bonus vs inherited targets.
 - 19 new EditMode tests in `CanonicalSimulationTests` (32 total in project).
+- **Canonical in-game view for Symbiosis**: starting 共生协议 from the title now
+  uses `CanonicalSimulation` via `GameBootstrap.Canonical.cs` — diamond 7x7 board
+  that follows expansion, live energy rate, 12-card rail, warehouse/mod buttons,
+  optional corpse excision, inspector, early-start button, pause/help/end and
+  hotkeys. Other protocols still use the legacy M1 view; they are not converted yet.
 
 ## Not yet in canonical engine
 
 - Mod Forger corpse/sample forging.
 - Bench and free redeploy; full enemy control/stun/spatial drift handling.
 - Arkfall, Observer, Chaos cards, endless counts, saves, sandbox, audio, UI swap.
-- The current IMGUI bootstrap still binds to the legacy `Simulation`.
+- Arkfall/Observer/Chaos still bind to the legacy M1 `Simulation` view.
 
 ## Next order
 

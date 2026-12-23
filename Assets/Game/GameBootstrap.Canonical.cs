@@ -1,0 +1,365 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using GeneGearSim;
+using GeneGearSim.Canonical;
+
+// Canonical Web-rule presentation for the Symbiosis protocol. It lives beside
+// the legacy M1 draw path so other protocols remain usable while they migrate.
+public sealed partial class GameBootstrap
+{
+    private CanonicalSimulation canon;
+    private bool canonMode;
+    private string canonSelectedCard = "sym_amp";
+    private string canonPendingMod;
+    private bool canonCardArmed = true;
+    private CanonicalUnit canonInspected;
+    private static Texture2D canonDiamond;
+
+    private static bool CanonPlaying(SimPhase p)
+    {
+        return p == SimPhase.Prep || p == SimPhase.Wave;
+    }
+
+    private void StartCanonicalGame()
+    {
+        mode = ProtocolMode.Symbiosis;
+        canonMode = true;
+        canon = new CanonicalSimulation("plant", (uint)(12345 + Environment.TickCount % 100000));
+        canonCardArmed = true;
+        canonSelectedCard = canon.Cards.Count > 0 ? canon.Cards[0].DefId : "sym_amp";
+        canonPendingMod = null;
+        canonInspected = null;
+        acc = 0f; speed = 1; paused = false; showHelp = false;
+        selectedMod = -1; recallMode = false;
+        if (modelRoot != null) modelRoot.SetActive(false);
+        feed.Clear();
+        feed.Add("共生协议 · Canonical 规则：选卡后点击菱形格部署。右键取消预选。");
+    }
+
+    private void HandleCanonicalShortcuts(Event e)
+    {
+        if (e.type == EventType.KeyDown)
+        {
+            if (e.keyCode == KeyCode.Escape)
+            {
+                if (showHelp) { showHelp = false; e.Use(); return; }
+                if (paused) { paused = false; e.Use(); return; }
+                if (CanonPlaying(canon.Phase)) { paused = true; e.Use(); }
+                return;
+            }
+            if (showHelp) return;
+            if (e.keyCode == KeyCode.Space)
+            {
+                if (CanonPlaying(canon.Phase)) { paused = !paused; e.Use(); }
+                return;
+            }
+            if (e.keyCode == KeyCode.F)
+            {
+                if (!paused && CanonPlaying(canon.Phase)) { speed = speed >= 8 ? 1 : speed * 2; e.Use(); }
+                return;
+            }
+            if (paused || !CanonPlaying(canon.Phase)) return;
+            if (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter)
+            {
+                if (canon.Phase == SimPhase.Prep)
+                {
+                    int bonus = canon.EarlyStartWave();
+                    if (bonus >= 0) feed.Add("提前开战，回收 " + bonus + " 能量。");
+                    e.Use();
+                }
+                return;
+            }
+            int slot = -1;
+            if (e.keyCode >= KeyCode.Alpha1 && e.keyCode <= KeyCode.Alpha6) slot = e.keyCode - KeyCode.Alpha1;
+            else if (e.keyCode >= KeyCode.Keypad1 && e.keyCode <= KeyCode.Keypad6) slot = e.keyCode - KeyCode.Keypad1;
+            if (slot >= 0 && slot < canon.Cards.Count)
+            {
+                canonSelectedCard = canon.Cards[slot].DefId;
+                canonCardArmed = true; canonPendingMod = null;
+                e.Use();
+            }
+            return;
+        }
+        if (e.type == EventType.MouseDown && e.button == 1 && !paused && !showHelp && CanonPlaying(canon.Phase))
+        {
+            canonCardArmed = false; canonPendingMod = null;
+            e.Use();
+        }
+    }
+
+    private void DrawCanonicalGame()
+    {
+        float W = UiWidth, H = UiHeight;
+        GglfUi.Fill(new Rect(0, 0, W, H), GglfUi.Bg);
+        bool blocked = showHelp || paused || !CanonPlaying(canon.Phase);
+        bool wasEnabled = GUI.enabled;
+        if (blocked) GUI.enabled = false;
+        DrawCanonicalHeader(W, H);
+        DrawCanonicalPhase(W, H);
+        DrawCanonicalBoard(W, H);
+        DrawCanonicalRail(W, H);
+        DrawCanonicalFeed(W, H);
+        if (canonInspected != null && canonInspected.Alive) DrawCanonicalInspector(W, H);
+        GUI.enabled = wasEnabled;
+        if (paused && !showHelp) DrawPause(W, H);
+        if (!CanonPlaying(canon.Phase)) DrawCanonicalEnd(W, H);
+    }
+
+    private void DrawCanonicalHeader(float W, float H)
+    {
+        GglfUi.Fill(new Rect(0, 0, W, 62), new Color(0.04f, 0.06f, 0.07f, 0.96f));
+        GglfUi.Border(new Rect(0, 0, W, 62), GglfUi.Line);
+        GglfUi.Box(new Rect(14, 13, 36, 36), GglfUi.Panel, GglfUi.Plant);
+        GUI.Label(new Rect(14, 21, 36, 20), "GG", Center(GglfUi.Label, GglfUi.Plant));
+        GUI.Label(new Rect(60, 10, 240, 20), "LAWN FRAGMENTS", Bold(GglfUi.Label));
+        GUI.Label(new Rect(60, 32, 280, 16), "FIELD OPERATION / SYMBIOSIS ACCORD", GglfUi.Small);
+        string rate = canon.EnergyPerSecond().ToString("+0.0;-0.0") + "/s";
+        Resource(new Rect(330, 8, 170, 48), "能量 ENERGY", canon.Energy.ToString("0"), rate, GglfUi.Plant);
+        Resource(new Rect(512, 8, 170, 48), "核心 CORE", canon.Core.ToString("0"), "/" + canon.CoreMax.ToString("0"), GglfUi.Chaos);
+        Resource(new Rect(694, 8, 170, 48), "灰腐 GREY ROT", canon.PrionTotal.ToString(), "格", GglfUi.Danger);
+        GUI.Label(new Rect(880, 10, 250, 20), "零件 " + canon.Warehouse.Count + "/" + canon.WarehouseCap + "    备战席 0/5", GglfUi.Label);
+        string phase = canon.Phase == SimPhase.Prep ? "布防" : canon.Phase == SimPhase.Wave ? "交战" : "结算";
+        GUI.Label(new Rect(W - 330, 10, 140, 22), phase + "  " + canon.ActiveWaveId.ToString("00") + " / " + canon.TotalWaves.ToString("00"), Bold(GglfUi.Label));
+        if (GUI.Button(new Rect(W - 200, 12, 40, 38), paused ? "▶" : "Ⅱ", GglfUi.Ghost)) paused = !paused;
+        if (GUI.Button(new Rect(W - 154, 12, 48, 38), speed + "×", GglfUi.Ghost)) speed = speed >= 8 ? 1 : speed * 2;
+        if (GUI.Button(new Rect(W - 100, 12, 40, 38), "?", GglfUi.Ghost)) showHelp = true;
+        if (GUI.Button(new Rect(W - 54, 12, 40, 38), "⌂", GglfUi.Ghost)) { onTitle = true; paused = false; }
+    }
+
+    private void DrawCanonicalPhase(float W, float H)
+    {
+        if (canon.Phase == SimPhase.Prep)
+        {
+            int bonus = Math.Max(0, Math.Min(36, (int)Math.Floor(canon.PrepRemaining * 1.7)));
+            GUI.Label(new Rect(300, 72, 620, 24), "布防窗口 · 下一波开始倒计时 " + canon.PrepRemaining.ToString("0.0") + "s", Bold(GglfUi.Label));
+            if (GUI.Button(new Rect(720, 69, 170, 30), "提前开战  +" + bonus, GglfUi.Ghost))
+            {
+                int got = canon.EarlyStartWave();
+                if (got >= 0) feed.Add("提前开战，回收 " + got + " 能量。");
+            }
+        }
+        else if (canon.Phase == SimPhase.Wave)
+        {
+            GUI.Label(new Rect(300, 72, 620, 24), "第 " + canon.ActiveWaveId + " 波 · 场上敌人 " + canon.Enemies.Count, Bold(GglfUi.Label));
+        }
+    }
+
+    private Texture2D CanonDiamond()
+    {
+        if (canonDiamond != null) return canonDiamond;
+        const int size = 64;
+        canonDiamond = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        canonDiamond.filterMode = FilterMode.Bilinear;
+        var pixels = new Color[size * size];
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float dx = Mathf.Abs(x + .5f - size * .5f) / (size * .5f);
+                float dy = Mathf.Abs(y + .5f - size * .5f) / (size * .5f);
+                pixels[y * size + x] = new Color(1, 1, 1, dx + dy <= 0.97f ? 1f : 0f);
+            }
+        canonDiamond.SetPixels(pixels);
+        canonDiamond.Apply();
+        return canonDiamond;
+    }
+
+    private void Diamond(float cx, float cy, float w, float h, Color color)
+    {
+        var prev = GUI.color;
+        GUI.color = color;
+        GUI.DrawTexture(new Rect(cx - w / 2, cy - h / 2, w, h), CanonDiamond(), ScaleMode.StretchToFill, true);
+        GUI.color = prev;
+    }
+
+    private static string CanonShort(string id)
+    {
+        switch (id)
+        {
+            case "sym_amp": return "增幅";
+            case "sym_converter": return "转换";
+            case "sym_core": return "聚能";
+            case "sym_rooter": return "扎根";
+            case "solar_strike": return "光击";
+            case "purge_spore": return "净化";
+            case "sprout": return "芽孢";
+            case "devourer": return "笼草";
+            case "wood_wall": return "壁垒";
+            case "weaver": return "藤网";
+            case "multi_shooter": return "多头";
+            case "spore_reclaimer": return "回收";
+            default: return id.Length > 4 ? id.Substring(0, 4) : id;
+        }
+    }
+
+    private void DrawCanonicalBoard(float W, float H)
+    {
+        int n = canon.Rows;
+        float cellW = n >= 11 ? 116f : 125f;
+        float cellH = n >= 11 ? 59f : 64f;
+        float boardCx = (W - 300f) * 0.5f + 6f;
+        float topY = 235f;
+        for (int r = 0; r < n; r++)
+            for (int c = 0; c < n; c++)
+            {
+                float cx = boardCx + (c - r) * cellW * 0.5f;
+                float cy = topY + (r + c + 1) * cellH * 0.5f;
+                var rect = new Rect(cx - cellW * .5f, cy - cellH * .5f, cellW, cellH);
+                if (GUI.Button(rect, "", GUIStyle.none)) HandleCanonicalCellClick(r, c);
+                var cell = canon.Cells[r, c];
+                bool root = cell.Terrain == WebTerrain.Root;
+                Color fill = cell.Prion ? new Color(.30f, .09f, .08f, .96f)
+                    : root ? new Color(.065f, .20f, .13f, .96f) : new Color(.065f, .095f, .11f, .96f);
+                Color border = cell.Prion ? new Color(.58f, .23f, .20f) : root ? new Color(.23f, .48f, .31f) : GglfUi.Line;
+                Diamond(cx, cy, cellW, cellH, border);
+                Diamond(cx, cy, cellW - 3f, cellH - 3f, fill);
+                var unit = canon.UnitAtCell(r, c);
+                if (unit != null)
+                {
+                    string label = CanonShort(unit.CardId) + "\n" + unit.Hp.ToString("0");
+                    if (!string.IsNullOrEmpty(unit.ModG)) label += " G";
+                    if (!string.IsNullOrEmpty(unit.ModM)) label += " M";
+                    GUI.Label(rect, label, GglfUi.Cell);
+                }
+                else if (cell.Prion)
+                {
+                    GUI.Label(rect, "灰腐", Center(GglfUi.Small, GglfUi.Danger));
+                }
+                foreach (var corpse in canon.Corpses)
+                    if (corpse.Row == r && corpse.Col == c)
+                        GUI.Label(new Rect(rect.x, rect.y + rect.height - 18, rect.width, 16), "残骸", Center(GglfUi.Small, GglfUi.Third));
+            }
+        foreach (var e in canon.Enemies)
+        {
+            if (!e.Alive) continue;
+            float ex = boardCx + (float)(e.ColF - e.Row) * cellW * 0.5f;
+            float ey = topY + (float)(e.Row + e.ColF + 1) * cellH * 0.5f - cellH * 0.5f;
+            string label = (e.Def != null ? e.Def.Name.Substring(0, Math.Min(2, e.Def.Name.Length)) : e.TypeId) + "\n" + e.Hp.ToString("0");
+            if (e.Inherited.Count > 0) label += " P" + e.Inherited.Count;
+            GglfUi.Box(new Rect(ex - 33, ey - 18, 66, 36), new Color(.20f, .06f, .06f, .92f), GglfUi.Danger);
+            GUI.Label(new Rect(ex - 31, ey - 17, 62, 34), label, Center(GglfUi.Small, GglfUi.Text));
+        }
+    }
+
+    private void HandleCanonicalCellClick(int row, int col)
+    {
+        if (paused || showHelp || !CanonPlaying(canon.Phase)) return;
+        if (!string.IsNullOrEmpty(canonPendingMod))
+        {
+            bool ok = canon.TryEquip(canonPendingMod, row, col);
+            if (ok)
+            {
+                feed.Add("安装 " + GameData.Mod(canonPendingMod).Name + " @ " + (row + 1) + "," + (col + 1));
+                canonPendingMod = null;
+            }
+            else feed.Add(canon.LastError);
+            canonInspected = canon.UnitAtCell(row, col);
+            return;
+        }
+        if (canonCardArmed && !string.IsNullOrEmpty(canonSelectedCard))
+        {
+            var verdict = canon.CanPlay(canonSelectedCard, row, col);
+            if (verdict.Ok)
+            {
+                canon.PlayCard(canonSelectedCard, row, col);
+                feed.Add("部署 " + verdict.Def.Name + " @ " + (row + 1) + "," + (col + 1));
+                canonInspected = canon.UnitAtCell(row, col);
+            }
+            else feed.Add(verdict.Reason);
+            return;
+        }
+        var u = canon.UnitAtCell(row, col);
+        if (u != null) { canonInspected = u; return; }
+        if (canon.TryExciseCorpseAt(row, col)) { feed.Add("切除残骸 @ " + (row + 1) + "," + (col + 1)); canonInspected = null; }
+    }
+
+    private void DrawCanonicalRail(float W, float H)
+    {
+        float rx = W - 292f, rw = 276f, ry = 74f;
+        GglfUi.Box(new Rect(rx, ry, rw, H - ry - 16), GglfUi.Panel, GglfUi.Line);
+        GUI.Label(new Rect(rx + 12, ry + 8, rw - 20, 20), "卡牌库  CARD LIBRARY", Bold(GglfUi.Label));
+        float y = ry + 34f;
+        foreach (var slot in canon.Cards)
+        {
+            var def = slot.Def;
+            bool avail = canon.AvailabilityReason(def) == "";
+            bool sel = canonCardArmed && canonSelectedCard == def.Id;
+            var rect = new Rect(rx + 8, y, rw - 16, 32);
+            GglfUi.Box(rect, sel ? GglfUi.Panel2 : GglfUi.Panel, sel ? GglfUi.Plant : GglfUi.Line);
+            GUI.Label(new Rect(rect.x + 8, rect.y + 2, rect.width - 78, 20), def.Name, avail ? GglfUi.Label : GglfUi.DimS);
+            string cd = slot.Cooldown > 0.05 ? "  CD " + slot.Cooldown.ToString("0.0") : "";
+            GUI.Label(new Rect(rect.x + rect.width - 84, rect.y + 2, 78, 20),
+                canon.EffectiveCost(def).ToString("0") + "  " + cd, Center(GglfUi.Small, GglfUi.Dim));
+            if (GUI.Button(rect, "", GUIStyle.none))
+            {
+                canonSelectedCard = def.Id; canonCardArmed = true; canonPendingMod = null;
+            }
+            y += 35f;
+        }
+        y += 6f;
+        GUI.Label(new Rect(rx + 12, y, rw - 20, 20), "改造零件  GEARS · " + canon.Warehouse.Count, Bold(GglfUi.Label));
+        y += 25f;
+        int index = 0;
+        foreach (var pair in GameData.Mods)
+        {
+            int count = 0;
+            foreach (var id in canon.Warehouse) if (id == pair.Key) count++;
+            bool sel = canonPendingMod == pair.Key;
+            float cw = (rw - 26f) * .5f;
+            var rect = new Rect(rx + 8 + (index % 2) * (cw + 8), y + (index / 2) * 30, cw, 26);
+            GglfUi.Box(rect, sel ? GglfUi.Panel2 : GglfUi.Panel, sel ? GglfUi.Chaos : (count > 0 ? GglfUi.Line : new Color(.10f,.13f,.15f)));
+            GUI.Label(rect, pair.Value.Name + " " + pair.Value.Slot + "  " + count, Center(GglfUi.Small, count > 0 ? GglfUi.Text : GglfUi.Dim));
+            if (count > 0 && GUI.Button(rect, "", GUIStyle.none))
+            {
+                canonPendingMod = pair.Key; canonCardArmed = false;
+                feed.Add("选择改造 " + pair.Value.Name + "，点击单位安装。");
+            }
+            index++;
+        }
+        y += 100f;
+        GUI.Label(new Rect(rx + 12, y, rw - 24, 58),
+            "Symbiosis · Canonical 规则\n右键取消预选 · Space 暂停 · F 切速\nEnter 提前开战 · 1–6 选卡", GglfUi.Small);
+    }
+
+    private void DrawCanonicalFeed(float W, float H)
+    {
+        var r = new Rect(30, H - 128, Math.Min(620, W - 340), 92);
+        GglfUi.Box(r, new Color(.055f, .078f, .09f, .93f), GglfUi.Line);
+        int start = Math.Max(0, feed.Count - 3);
+        for (int i = start; i < feed.Count; i++)
+            GUI.Label(new Rect(r.x + 10, r.y + 5 + (i - start) * 24, r.width - 20, 24), feed[i], GglfUi.Small);
+    }
+
+    private void DrawCanonicalInspector(float W, float H)
+    {
+        var r = new Rect(W - 676, H - 128, 330, 92);
+        GglfUi.Box(r, new Color(.055f, .078f, .09f, .93f), GglfUi.Line);
+        var u = canonInspected;
+        GUI.Label(new Rect(r.x + 10, r.y + 4, r.width - 20, 20), u.Def.Name + "  " + u.Hp.ToString("0") + "/" + u.MaxHp.ToString("0"), Bold(GglfUi.Label));
+        string mods = (string.IsNullOrEmpty(u.ModG) ? "—" : GameData.Mod(u.ModG).Name)
+            + " / " + (string.IsNullOrEmpty(u.ModM) ? "—" : GameData.Mod(u.ModM).Name);
+        GUI.Label(new Rect(r.x + 10, r.y + 25, r.width - 20, 18), "改造 " + mods + "   稳定 " + u.Stability.ToString("0"), GglfUi.Small);
+        GUI.Label(new Rect(r.x + 10, r.y + 45, r.width - 20, 36),
+            "共生 " + u.SynergyLevel + "  攻击 " + u.Damage.ToString("0") + "  间隔 " + u.Interval.ToString("0.00") + "s  击 " + u.Range.ToString("0.0"), GglfUi.Small);
+    }
+
+    private void DrawCanonicalEnd(float W, float H)
+    {
+        GglfUi.Fill(new Rect(0, 0, W, H), new Color(0, 0, 0, .68f));
+        var r = new Rect(W / 2 - 320, H / 2 - 205, 640, 410);
+        bool won = canon.Phase == SimPhase.Won;
+        GglfUi.Box(r, GglfUi.Panel, won ? GglfUi.Plant : GglfUi.Danger);
+        GUI.Label(new Rect(r.x + 32, r.y + 24, 560, 44), won ? "✓" : "✕", Colored(Sized(GglfUi.H1, 40), won ? GglfUi.Plant : GglfUi.Danger));
+        GUI.Label(new Rect(r.x + 32, r.y + 74, 560, 16), won ? "SECTOR SECURED" : "SECTOR LOST", GglfUi.Small);
+        GUI.Label(new Rect(r.x + 32, r.y + 94, 560, 38), won ? "草坪守住了" : "核心失守", GglfUi.H2);
+        GUI.Label(new Rect(r.x + 32, r.y + 142, 576, 100),
+            "共生协议 · 第 " + canon.ActiveWaveId + " 波\n剩余核心 " + canon.Core.ToString("0") + " / " + canon.CoreMax.ToString("0")
+            + "\n已清除 " + canon.ClearedWave + " 波 · 仓库零件 " + canon.Warehouse.Count, GglfUi.Label);
+        var again = new Rect(r.x + 32, r.yMax - 66, 220, 44);
+        GglfUi.Fill(again, GglfUi.Plant);
+        if (GUI.Button(again, "再守一次  ↻", GglfUi.Primary)) StartCanonicalGame();
+        var change = new Rect(r.x + 268, r.yMax - 66, 220, 44);
+        GglfUi.Box(change, GglfUi.Panel, GglfUi.Line);
+        if (GUI.Button(change, "更换起点", GglfUi.Ghost)) onTitle = true;
+    }
+}

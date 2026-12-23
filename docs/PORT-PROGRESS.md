@@ -219,6 +219,12 @@ still drives unconverted protocols; the Web-rule engine lives in
    After the unit-anchor and bilinear-field corrections the native re-probe
    reached the same outcome with guard 10780 vs Web 10741: the gate gap had
    narrowed from 134 to 39 ticks (1.95s).
+   Wave-transition timeline check (guard tick offsets native − Web): wave1
+   start 0 / clear −1, wave2 start −1, wave3 start −1 / clear +1, wave4 start
+   +1 / clear −2, wave5 start −2, wave6 start +5 / clear +13, wave7 start +13
+   / clear +36, wave8 start +36 / lost +39. Kills and leaks match at every
+   transition; wave-8 combat length differs by only 3 ticks. The residual is
+   therefore small event-order timing, not a missing wave-8 path.
 - **Energy motes**: dedicated deterministic mote RNG stream spawns one every
    4.6–6.8s while in prep/wave (max 3, 10s life, 18% chance value 32 else 22)
    at a random row/colF; clicking the rendered glowing ✦ banks it. Plant/Chaos

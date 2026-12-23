@@ -65,11 +65,17 @@ still drives unconverted protocols; the Web-rule engine lives in
    state, and replays arrival effects (roots/vines/wall rot block); overflow
    discards the oldest bench unit. Canonical rail shows bench slots, a 回收
    toggle, click-to-bench, then click-target-to-redeploy.
-- Unity EditMode suite: 45 tests, all green (legacy + canonical).
+- **Enemy birth mods and Mod Forger**: campaign spawn chance 10% from wave 4
+   for normals / wave 8 for elites growing ×1.5 per wave (capped 100%);
+   endless grows ×1.1 per wave. Birth picks one of six mods and applies the
+   usual inherited stat block. Mod Forger pulses every 6s: consumes the
+   nearest mod-bearing corpse in 2.5 cells for one random unused mod (tracked
+   as forged, does not drop loot), otherwise forges one eligible normal enemy
+   within 1 cell once (`forgedBirth`), respecting 1/2 inheritance capacity.
+- Unity EditMode suite: 48 tests, all green (legacy + canonical).
 
 ## Not yet in canonical engine
 
-- Mod Forger corpse/sample forging.
 - Free walking/move orders between cells and full enemy spatial drift.
 - Arkfall exact riders: +6 kill energy and pinned-target +35% faction bonus,
    shield trooper damage transfer at E>=1, progressive radiation rings at
@@ -79,8 +85,8 @@ still drives unconverted protocols; the Web-rule engine lives in
    projected phase/pull fields, temporal observer rewind and graveyard revival,
    curvature amp drain slider and ally energy discount, full stance-driven
    spatial attack envelopes.
-- Chaos original hidden/save progression and enemy birth-mod inheritance at
-   high endless waves; saves, sandbox, audio, art and full UI parity.
+- Chaos original hidden/save progression; saves, sandbox, audio, art and full
+   UI parity.
 
 ## Next order
 

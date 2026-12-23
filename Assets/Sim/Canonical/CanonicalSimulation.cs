@@ -1287,7 +1287,11 @@ namespace GeneGearSim.Canonical
         private CanonicalEnemy SpawnEnemy(SpawnEntry entry)
         {
             var e = SpawnEnemyAt(entry.Type, entry.Row, Cols + 0.45);
-            if (e != null) e.Elite = entry.Elite;
+            if (e != null)
+            {
+                e.Elite = entry.Elite;
+                ApplyBirthMod(e);
+            }
             return e;
         }
 
@@ -1910,6 +1914,74 @@ namespace GeneGearSim.Canonical
             return true;
         }
 
+        private void UpdateModForger(CanonicalEnemy e, double step)
+        {
+            var def = e.Def;
+            e.ForgeTimer -= step;
+            if (e.ForgeTimer > 0) return;
+            e.ForgeTimer += def.ForgeInterval > 0 ? def.ForgeInterval : 6;
+            double radius = def.ForgeRadius > 0 ? def.ForgeRadius : 2.5;
+            int capacity = (e.Elite || def.Elite || def.Id == "gearhost") ? 2 : 1;
+            int maxForged = def.ForgeMaxMods > 0 ? (int)def.ForgeMaxMods : 2;
+            if (e.ForgedMods.Count < maxForged && e.Inherited.Count < capacity)
+            {
+                Corpse chosen = null;
+                double best = double.MaxValue;
+                foreach (var c in Corpses)
+                {
+                    if (c.Life <= 0 || c.Mods.Count == 0) continue;
+                    double dist = Math.Sqrt((c.Row - e.Row) * (c.Row - e.Row)
+                        + (c.Col - e.ColF) * (c.Col - e.ColF));
+                    if (dist > radius + 1e-9 || dist >= best) continue;
+                    string available = null;
+                    foreach (var id in c.Mods)
+                        if (GameData.Mod(id) != null && !e.Inherited.Contains(id)) { available = id; break; }
+                    if (available == null) continue;
+                    best = dist; chosen = c;
+                }
+                if (chosen != null)
+                {
+                    var pool = new List<string>();
+                    foreach (var id in chosen.Mods)
+                        if (GameData.Mod(id) != null && !e.Inherited.Contains(id)) pool.Add(id);
+                    if (pool.Count > 0)
+                    {
+                        string modId = pool[Math.Min(pool.Count - 1, (int)(NextRand() * pool.Count))];
+                        e.Inherited.Add(modId);
+                        e.ForgedMods.Add(modId);
+                        ApplyInheritedMod(e, modId);
+                        chosen.Life = 0;
+                        return;
+                    }
+                }
+            }
+            double spawnRadius = def.ForgeSpawnRadius > 0 ? def.ForgeSpawnRadius : 1;
+            var candidates = new List<CanonicalEnemy>();
+            foreach (var other in Enemies)
+            {
+                if (other == e || !other.Alive || other.Def.Elite || other.ForgedBirth) continue;
+                int cap = other.TypeId == "gearhost" ? 2 : 1;
+                if (other.Inherited.Count >= cap) continue;
+                double dist = Math.Sqrt((other.Row - e.Row) * (other.Row - e.Row)
+                    + (other.ColF - e.ColF) * (other.ColF - e.ColF));
+                if (dist > spawnRadius + 1e-9) continue;
+                bool hasRoom = false;
+                foreach (var id in GameData.Mods.Keys)
+                    if (!other.Inherited.Contains(id)) { hasRoom = true; break; }
+                if (hasRoom) candidates.Add(other);
+            }
+            if (candidates.Count == 0) return;
+            var target = candidates[Math.Min(candidates.Count - 1, (int)(NextRand() * candidates.Count))];
+            var modPool = new List<string>();
+            foreach (var id in GameData.Mods.Keys)
+                if (!target.Inherited.Contains(id)) modPool.Add(id);
+            if (modPool.Count == 0) return;
+            string forged = modPool[Math.Min(modPool.Count - 1, (int)(NextRand() * modPool.Count))];
+            target.Inherited.Add(forged);
+            ApplyInheritedMod(target, forged);
+            target.ForgedBirth = true;
+        }
+
         private void UpdateEnemies(double step)
         {
             foreach (var e in Enemies)
@@ -1918,6 +1990,7 @@ namespace GeneGearSim.Canonical
                 UpdateEnemyPassives(e, step);
                 if (!e.Alive) continue;
                 if (e.StunTimer > 0) { e.StunTimer = Math.Max(0, e.StunTimer - step); continue; }
+                if (e.Def.ForgeInterval > 0) UpdateModForger(e, step);
                 if (e.EatLeft >= 0)
                 {
                     e.EatLeft -= step;
@@ -2619,6 +2692,29 @@ namespace GeneGearSim.Canonical
             if (clearedWave < 2 || (clearedWave & (clearedWave - 1)) != 0) return initial;
             int exponent = (int)Math.Round(Math.Log(clearedWave, 2));
             return Math.Min((int)e.MaxRows, initial + 2 * (exponent - 1));
+        }
+
+        public static double SpawnModChance(int waveId, bool elite, bool endless)
+        {
+            var e = GameData.Endless;
+            int start = elite ? (int)e.EliteModStartWave : (int)e.ModStartWave;
+            if (waveId < start) return 0;
+            double chance = e.ModBaseChance * (endless
+                ? Math.Pow(e.ModGrowth, waveId - start)
+                : Math.Pow(1.5, waveId - start));
+            return Math.Min(1, chance);
+        }
+
+        private void ApplyBirthMod(CanonicalEnemy e)
+        {
+            double chance = SpawnModChance(ActiveWaveId, e.Elite || e.Def.Elite, Endless);
+            if (chance <= 0 || NextRand() >= chance) return;
+            var ids = new List<string>(GameData.Mods.Keys);
+            if (ids.Count == 0) return;
+            string modId = ids[Math.Min(ids.Count - 1, (int)(NextRand() * ids.Count))];
+            if (e.Inherited.Contains(modId)) return;
+            e.Inherited.Add(modId);
+            ApplyInheritedMod(e, modId);
         }
 
         public static int BoardRowsForWave(int waveIndex)

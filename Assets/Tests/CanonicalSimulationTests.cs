@@ -768,4 +768,57 @@ public sealed class CanonicalSimulationTests
         Assert.AreEqual(5, s.Bench.Count);
         Assert.IsFalse(s.Bench.Exists(b => b.Id == ids[0]));
     }
+
+    [Test]
+    public void SpawnModChancesMatchCampaignAndEndlessCurves()
+    {
+        Assert.AreEqual(0.0, CanonicalSimulation.SpawnModChance(3, false, false), 1e-12);
+        Assert.AreEqual(0.1, CanonicalSimulation.SpawnModChance(4, false, false), 1e-12);
+        Assert.AreEqual(1.0, CanonicalSimulation.SpawnModChance(10, false, false), 1e-12);
+        Assert.AreEqual(0.0, CanonicalSimulation.SpawnModChance(7, true, false), 1e-12);
+        Assert.AreEqual(0.1, CanonicalSimulation.SpawnModChance(8, true, false), 1e-12);
+        Assert.AreEqual(0.225, CanonicalSimulation.SpawnModChance(10, true, false), 1e-12);
+        Assert.AreEqual(0.1, CanonicalSimulation.SpawnModChance(4, false, true), 1e-12);
+        Assert.AreEqual(0.1771561, CanonicalSimulation.SpawnModChance(10, false, true), 1e-9);
+        Assert.AreEqual(0.3138428376721002, CanonicalSimulation.SpawnModChance(20, true, true), 1e-9);
+    }
+
+    [Test]
+    public void WaveSpawnAppliesBirthModWithInheritedStats()
+    {
+        var s = RootedPlantBoard();
+        s.WaveIndex = 3;
+        var spawn = typeof(CanonicalSimulation).GetMethod("SpawnEnemy",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        int inherited = 0;
+        for (int i = 0; i < 120; i++)
+        {
+            var e = (CanonicalEnemy)spawn.Invoke(s, new object[] { new SpawnEntry { Type = "crawler", Row = i % 7 } });
+            if (e.Inherited.Count > 0) inherited++;
+        }
+        Assert.Greater(inherited, 0);
+        Assert.Less(inherited, 120);
+        var first = s.Enemies.Find(e => e.Inherited.Count > 0);
+        Assert.Greater(first.MaxHp, 152.0);
+    }
+
+    [Test]
+    public void ModForgerConsumesCorpseAndItsForgedModDoesNotDropLoot()
+    {
+        var s = RootedPlantBoard();
+        s.WaveIndex = 6;
+        var forger = s.SpawnEnemyAt("mod_forger", 3, 3.0);
+        forger.Speed = 0;
+        s.Corpses.Add(new Corpse { Id = 900, Row = 3, Col = 4, Name = "残骸", Life = 12, MaxLife = 12 });
+        s.Corpses[0].Mods.Add("photoskin");
+        for (int i = 0; i < 122; i++) s.Update(0.05);
+        Assert.AreEqual(1, forger.Inherited.Count);
+        Assert.AreEqual("photoskin", forger.Inherited[0]);
+        Assert.AreEqual(1, forger.ForgedMods.Count);
+        Assert.AreEqual(3.0, forger.Regen, 1e-9);
+        Assert.AreEqual(0, s.Corpses.Count);
+        forger.Hp = 0;
+        s.Update(0.05);
+        Assert.AreEqual(0, s.Warehouse.Count);
+    }
 }

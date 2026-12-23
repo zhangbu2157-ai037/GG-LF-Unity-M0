@@ -17,20 +17,24 @@ still drives the current `GameBootstrap`; the Web-rule engine lives in
    waves 3 and 6.
 - Solar strike chain cost/damage, purge powder.
 - 2D projectile shooting at 5 cells/s with first-hit segment collision.
-- Extra plant cards: devourer, multi_shooter, spore_reclaimer (corpse salvage part
-   still pending; rot-clean part works).
+- Extra plant cards: devourer, multi_shooter, spore_reclaimer (corpse salvage
+   and rot cleanup now wired).
 - Basic enemy roster: blightlord rot-feast/rot seeding & other-row projectile
    shield, wallbreaker siege + execution lock, silencer psychic pulse/jam,
    acid spitter ranged acid puddles, per-enemy timers; elite spawning uses the
    Web schedule, row order and mod-free base behavior.
-- 14 new EditMode tests in `CanonicalSimulationTests` (27 total in project).
+- Mods & warehouse slice: 6 data-driven mods, 30-cap warehouse, wave rolls with
+   one G + one M, stat recalculation (HP/damage/attack speed/interval/regen),
+   stability 100/65/30 overload burn, 18-energy corpse excision, modded death
+   corpses, selfgear rot, enemy inherit rolls/stat gains, inherited loot,
+   reclaimer corpse salvage, quarantine eat shields, photoskin vulnerability,
+   blindspore slow, rootdrill bonus vs inherited targets.
+- 18 new EditMode tests in `CanonicalSimulationTests` (31 total in project).
 
 ## Not yet in canonical engine
 
 - Weaver and its vine-network spring/healing; Mod Forger corpse/sample forging.
-- Corpse / excision / real 6-mod warehouse / inheritance / stability / bench.
-- Exact elite integration (e.g. enemy-specific fx/sfx/notifications), enemy
-   inherited-mod stat multipliers, eat-cancel threshold checks, spatial drift.
+- Bench and free redeploy; full enemy control/stun/spatial drift handling.
 - Arkfall, Observer, Chaos cards, endless counts, saves, sandbox, audio, UI swap.
 - The current IMGUI bootstrap still binds to the legacy `Simulation`.
 

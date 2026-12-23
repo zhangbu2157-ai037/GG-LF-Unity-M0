@@ -352,4 +352,91 @@ public sealed class CanonicalSimulationTests
         s.Update(0.05);
         Assert.AreEqual(4920.8, rooter.Hp, 1e-9);
     }
+
+    [Test]
+    public void ModInstallChangesStatsStabilityAndSlots()
+    {
+        var s = RootedPlantBoard();
+        Assert.IsTrue(s.TryDeploy("sym_amp", 3, 3));
+        Assert.IsTrue(s.TryDeploy("sprout", 3, 4));
+        var u = s.UnitAtCell(3, 4);
+        double baseInterval = 3.0303030303030303 / 1.1;
+        Assert.AreEqual(200.0, u.MaxHp, 1e-9);
+
+        Assert.IsTrue(s.AddModPart("nerve"));
+        Assert.IsTrue(s.TryEquip("nerve", 3, 4));
+        Assert.AreEqual("nerve", u.ModG);
+        Assert.AreEqual(65.0, u.Stability, 1e-9);
+        Assert.AreEqual(150.0, u.MaxHp, 1e-9);
+        Assert.AreEqual(150.0, u.Hp, 1e-9);
+        Assert.AreEqual(baseInterval / 1.8, u.Interval, 1e-9);
+
+        Assert.IsTrue(s.AddModPart("quarantine"));
+        Assert.IsTrue(s.TryEquip("quarantine", 3, 4));
+        Assert.AreEqual("quarantine", u.ModM);
+        Assert.AreEqual(30.0, u.Stability, 1e-9);
+        Assert.AreEqual(240.0, u.MaxHp, 1e-9);
+        Assert.AreEqual(240.0, u.Hp, 1e-9);
+        Assert.AreEqual(2.0, u.Shield, 1e-9);
+        Assert.AreEqual(baseInterval / 1.8 * 1.2 * 1.18, u.Interval, 1e-9);
+
+        Assert.IsTrue(s.AddModPart("photoskin"));
+        Assert.IsFalse(s.TryEquip("photoskin", 3, 4));
+        Assert.AreEqual(1, s.Warehouse.Count);
+    }
+
+    [Test]
+    public void ModdedDeathLeavesCorpseAndExciseDestroysIt()
+    {
+        var s = RootedPlantBoard();
+        Assert.IsTrue(s.TryDeploy("sym_amp", 3, 3));
+        Assert.IsTrue(s.TryDeploy("sprout", 3, 4));
+        var u = s.UnitAtCell(3, 4);
+        Assert.IsTrue(s.AddModPart("selfgear"));
+        Assert.IsTrue(s.TryEquip("selfgear", 3, 4));
+        u.Hp = 0;
+        s.Update(0.05);
+        Assert.AreEqual(1, s.Corpses.Count);
+        Assert.AreEqual(1, s.Corpses[0].Mods.Count);
+        Assert.AreEqual("selfgear", s.Corpses[0].Mods[0]);
+        Assert.IsTrue(s.Cells[3, 4].Prion);
+        double before = s.Energy;
+        Assert.IsTrue(s.TryExciseCorpseAt(3, 4));
+        Assert.AreEqual(0, s.Corpses.Count);
+        Assert.AreEqual(before - 18.0, s.Energy, 1e-9);
+    }
+
+    [Test]
+    public void ReclaimerSalvagesNearbyCorpseIntoWarehouse()
+    {
+        var s = RootedPlantBoard();
+        Assert.IsTrue(s.TryDeploy("sym_amp", 3, 3));
+        Assert.IsTrue(s.TryDeploy("sym_converter", 0, 1));
+        Assert.IsTrue(s.TryDeploy("spore_reclaimer", 3, 4));
+        var corpse = new Corpse { Id = 999, Row = 3, Col = 5, Name = "test", Life = 12, MaxLife = 12 };
+        corpse.Mods.Add("photoskin");
+        s.Corpses.Add(corpse);
+        for (int i = 0; i < 81; i++) s.Update(0.05);
+        Assert.AreEqual(0, s.Corpses.Count);
+        Assert.IsTrue(s.Warehouse.Contains("photoskin"));
+    }
+
+    [Test]
+    public void VirusEatsHpThresholdAndInheritsOneMod()
+    {
+        var s = RootedPlantBoard();
+        Assert.IsTrue(s.TryDeploy("sym_amp", 3, 0));
+        var u = s.UnitAtCell(3, 0);
+        Assert.IsTrue(s.AddModPart("photoskin"));
+        Assert.IsTrue(s.TryEquip("photoskin", 3, 0));
+        u.Hp = 1;
+        var virus = s.SpawnEnemyAt("biter", 3, 0.5, 320);
+        virus.Speed = 0;
+        for (int i = 0; i < 60; i++) s.Update(0.05);
+        Assert.IsFalse(u.Alive);
+        Assert.AreEqual(1, virus.Inherited.Count);
+        Assert.AreEqual("photoskin", virus.Inherited[0]);
+        Assert.AreEqual(3.0, virus.Regen, 1e-9);
+        Assert.AreEqual(378.0, virus.MaxHp, 1e-9);
+    }
 }

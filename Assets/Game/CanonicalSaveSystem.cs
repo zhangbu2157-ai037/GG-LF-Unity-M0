@@ -31,7 +31,7 @@ public sealed class SaveUnit
     public string cardId, modG, modM;
     public double hp, maxHp, damage, interval, range, stability, shield;
     public double lastDamagedAt, cooldown, vineCooldown, abilityTimer, bonusCooldown;
-    public double suppressTimer, regen, vineSpring;
+    public double suppressTimer, upgradeSuppressTimer, regen, vineSpring;
     public int level, synergyLevel;
     public double shieldHp, shieldMax, shieldAuraMax, lastShieldDamageAt;
     public bool obsHigh, obsSpace, obsScatter, energyActive;
@@ -334,6 +334,7 @@ public static class CanonicalSaveSystem
             interval = u.Interval, range = u.Range, stability = u.Stability, shield = u.Shield,
             lastDamagedAt = u.LastDamagedAt, cooldown = u.Cooldown, vineCooldown = u.VineCooldown,
             abilityTimer = u.AbilityTimer, bonusCooldown = u.BonusCooldown, suppressTimer = u.SuppressTimer,
+            upgradeSuppressTimer = u.UpgradeSuppressTimer,
             regen = u.Regen, vineSpring = u.VineSpring, level = u.Level, synergyLevel = u.SynergyLevel,
             shieldHp = u.ShieldHp, shieldMax = u.ShieldMax, shieldAuraMax = u.ShieldAuraMax,
             lastShieldDamageAt = u.LastShieldDamageAt, obsHigh = u.ObsHigh, obsSpace = u.ObsSpace,
@@ -359,6 +360,7 @@ public static class CanonicalSaveSystem
             ModM = string.IsNullOrEmpty(d.modM) ? null : d.modM, Shield = d.shield,
             LastDamagedAt = d.lastDamagedAt, Cooldown = d.cooldown, VineCooldown = d.vineCooldown,
             AbilityTimer = d.abilityTimer, BonusCooldown = d.bonusCooldown, SuppressTimer = d.suppressTimer,
+            UpgradeSuppressTimer = d.upgradeSuppressTimer,
             Regen = d.regen, VineSpring = d.vineSpring, Level = d.level, SynergyLevel = d.synergyLevel,
             ShieldHp = d.shieldHp, ShieldMax = d.shieldMax, ShieldAuraMax = d.shieldAuraMax,
             LastShieldDamageAt = d.lastShieldDamageAt, ObsHigh = d.obsHigh, ObsSpace = d.obsSpace,

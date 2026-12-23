@@ -44,6 +44,7 @@ namespace GeneGearSim.Canonical
         public double AbilityTimer;
         public double BonusCooldown;
         public double SuppressTimer;
+        public double UpgradeSuppressTimer;
         public double Regen;
         public double VineSpring;
         public int Level;
@@ -1059,6 +1060,24 @@ namespace GeneGearSim.Canonical
             }
         }
 
+        private void UpdateSuppressionAura()
+        {
+            if (!FactionHas("human")) return;
+            foreach (var e in Enemies)
+            {
+                if (!e.Alive || e.Def.SuppressRadius <= 0) continue;
+                double radius = e.Def.SuppressRadius;
+                foreach (var u in Units)
+                {
+                    if (!u.Alive || u.Def == null) continue;
+                    if (u.Def.Category != "regular" && u.Def.Category != "elite") continue;
+                    if (FactionId == "chaos" && u.Def.Faction != "human") continue;
+                    if (Math.Abs(u.Row - e.Row) > radius || Math.Abs(u.Col - e.ColF) > radius) continue;
+                    u.UpgradeSuppressTimer = Math.Max(u.UpgradeSuppressTimer, 2.5);
+                }
+            }
+        }
+
         private void RefreshPlantSynergy()
         {
             foreach (var u in Units)
@@ -1115,6 +1134,7 @@ namespace GeneGearSim.Canonical
                         double lm = GameData.Card("chaos_emp_activation").LevelMultiplier;
                         if (lm > 1) E = (int)(E * lm);
                     }
+                    if (u.UpgradeSuppressTimer > 0) E = Math.Max(0, E - 1);
                     baseHp += u.Def.LevelHp * E;
                     baseDamage += u.Def.LevelDmg * E;
                     baseRange += u.Def.LevelRange * E;
@@ -1627,6 +1647,7 @@ namespace GeneGearSim.Canonical
             UpdatePrions(step);
             foreach (var slot in Cards) if (slot.Cooldown > 0) slot.Cooldown = Math.Max(0, slot.Cooldown - step);
             if (Phase == SimPhase.Wave) UpdateSpawns(step);
+            UpdateSuppressionAura();
             RefreshPlantSynergy();
             UpdateUnits(step);
             UpdatePendingShots(step);
@@ -1694,6 +1715,7 @@ namespace GeneGearSim.Canonical
                     u.PhaseTimer = Math.Max(0, u.PhaseTimer - step);
                 u.BonusCooldown = Math.Max(0, u.BonusCooldown - step);
                 u.SuppressTimer = Math.Max(0, u.SuppressTimer - step);
+                u.UpgradeSuppressTimer = Math.Max(0, u.UpgradeSuppressTimer - step);
                 u.EmpActivationTimer = Math.Max(0, u.EmpActivationTimer - step);
                 u.HasteTimer = Math.Max(0, u.HasteTimer - step);
                 if (u.Ability == "ark_rad")
@@ -1845,11 +1867,11 @@ namespace GeneGearSim.Canonical
                     }
                     if (target == null) continue;
                     double damage = u.Damage;
-                    if (target.MarkTimer > 0) damage *= 1 + target.MarkAmount;
+                    if (target.MarkTimer > 0 && !target.Def.MarkImmune) damage *= 1 + target.MarkAmount;
                     if (HasMod(u, "rootdrill") && target.Inherited.Count > 0) damage *= 2.2;
                     if (FactionHas("plant") && !Cells[u.Row, u.Col].Prion) damage *= 1.2;
                     if (FactionHas("human") && IsPinned(target)) damage *= 1.35;
-                    if (FactionHas("third") && target.MarkTimer > 0) damage *= 1.2;
+                    if (FactionHas("third") && target.MarkTimer > 0 && !target.Def.MarkImmune) damage *= 1.2;
                     double maxRadius = Math.Max(.5, u.Range);
                     u.RadWaves.Add(new RadianceWave
                     {
@@ -1936,10 +1958,10 @@ namespace GeneGearSim.Canonical
                         var e = targets[t];
                         if (!e.Alive) continue;
                         double dmg = u.Damage;
-                        if (e.MarkTimer > 0) dmg *= 1 + e.MarkAmount;
-                        if (FactionHas("third") && e.MarkTimer > 0) dmg *= 1.2;
+                        if (e.MarkTimer > 0 && !e.Def.MarkImmune) dmg *= 1 + e.MarkAmount;
+                        if (FactionHas("third") && e.MarkTimer > 0 && !e.Def.MarkImmune) dmg *= 1.2;
                         DamageEnemy(e, dmg);
-                        if (e.Alive)
+                        if (e.Alive && !e.Def.MarkImmune)
                         {
                             e.MarkTimer = Math.Max(e.MarkTimer, (u.Def.MarkTime > 0 ? u.Def.MarkTime : 2.8) * 1.3);
                             e.MarkAmount = Math.Max(e.MarkAmount, u.Def.Mark > 0 ? u.Def.Mark : 0.2);
@@ -3158,8 +3180,8 @@ namespace GeneGearSim.Canonical
                     double damage = p.Damage;
                     if (hit.Def.EmShield > 0 && p.Row != hit.Row) damage *= 1 - hit.Def.EmShield;
                     if (FactionHas("human") && IsPinned(hit)) damage *= 1.35;
-                    if (hit.MarkTimer > 0) damage *= 1 + hit.MarkAmount;
-                    if (FactionHas("third") && hit.MarkTimer > 0) damage *= 1.2;
+                    if (hit.MarkTimer > 0 && !hit.Def.MarkImmune) damage *= 1 + hit.MarkAmount;
+                    if (FactionHas("third") && hit.MarkTimer > 0 && !hit.Def.MarkImmune) damage *= 1.2;
                     var source = UnitById(p.SourceUnitId);
                     if (source != null)
                     {

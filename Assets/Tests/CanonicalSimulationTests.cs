@@ -1454,4 +1454,38 @@ public sealed class CanonicalSimulationTests
         Assert.AreEqual(chrono.MaxHp, chrono.Hp, 1e-6);
         Assert.Greater(chrono.CharmPhase, 0.0);
     }
+
+    [Test]
+    public void WallbreakerSuppressionAuraTemporarilyDowngradesNearbyHumanLevels()
+    {
+        var s = HumanBoard();
+        Assert.IsTrue(s.TryDeploy("ark_oil", 2, 2));
+        Assert.IsTrue(s.TryDeploy("ark_accel", 4, 3));
+        Assert.IsTrue(s.TryDeploy("ark_amp", 5, 1));
+        Assert.IsTrue(s.TryDeploy("ark_infantry", 3, 0));
+        var u = s.UnitAtCell(3, 0);
+        Assert.AreEqual(1, u.Level);
+        var breaker = s.SpawnEnemyAt("wallbreaker", 3, 1.0, 10000);
+        breaker.Speed = 0;
+        s.Update(0.05);
+        Assert.Greater(u.UpgradeSuppressTimer, 0.0);
+        Assert.AreEqual(0, u.Level);
+        breaker.Hp = 0;
+        for (int i = 0; i < 52; i++) s.Update(0.05);
+        Assert.AreEqual(1, u.Level);
+    }
+
+    [Test]
+    public void MarkImmuneSilencerCannotBeMarkedByRanger()
+    {
+        var s = ThirdBoard();
+        Assert.IsTrue(s.TryDeploy("space_accumulator", 2, 2));
+        Assert.IsTrue(s.TryDeploy("protocol_tower", 2, 3));
+        Assert.IsTrue(s.TryDeploy("observer", 2, 4));
+        var silencer = s.SpawnEnemyAt("silencer", 2, 6.0, 1000);
+        silencer.Speed = 0;
+        for (int i = 0; i < 8; i++) s.Update(0.05);
+        Assert.AreEqual(0.0, silencer.MarkTimer, 1e-9);
+        Assert.AreEqual(0.0, silencer.MarkAmount, 1e-9);
+    }
 }

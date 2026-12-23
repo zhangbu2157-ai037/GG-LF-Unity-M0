@@ -1415,4 +1415,18 @@ public sealed class CanonicalSimulationTests
         Assert.AreEqual(600.0, behind1.Hp, 1e-9);
         Assert.AreEqual(1000.0, behind2.Hp, 1e-9);
     }
+
+    [Test]
+    public void StunnedOrControlImmuneEnemyShedsSpatialDrift()
+    {
+        var s = ThirdBoard();
+        var stunned = s.SpawnEnemyAt("crawler", 3, 4.0, 1000);
+        stunned.Speed = 0; stunned.DriftRow = 2; stunned.StunTimer = .5;
+        s.Update(0.05);
+        Assert.AreEqual(0.0, stunned.DriftRow, 1e-12);
+        var immune = s.SpawnEnemyAt("silencer", 2, 4.0, 1000);
+        immune.Speed = 0; immune.DriftRow = 2;
+        s.Update(0.05);
+        Assert.AreEqual(0.0, immune.DriftRow, 1e-12);
+    }
 }

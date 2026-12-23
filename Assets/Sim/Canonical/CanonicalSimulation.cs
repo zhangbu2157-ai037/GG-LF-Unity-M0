@@ -2575,7 +2575,8 @@ namespace GeneGearSim.Canonical
         private void ApplyObserverDrift(CanonicalEnemy e, double step)
         {
             if (Math.Abs(e.DriftRow) > 1e-12) e.DriftRow *= Math.Exp(-6 * step);
-            if (!FactionHas("third") || e.Def.ControlImmune) return;
+            if (e.Def.ControlImmune) { e.DriftRow = 0; return; }
+            if (!FactionHas("third")) return;
             double acceleration = 0;
             foreach (var u in Units)
             {
@@ -2601,10 +2602,11 @@ namespace GeneGearSim.Canonical
                 if (!e.Alive) continue;
                 UpdateEnemyPassives(e, step);
                 if (!e.Alive) continue;
-                if (e.StunTimer > 0) { e.StunTimer = Math.Max(0, e.StunTimer - step); continue; }
+                if (e.StunTimer > 0) { e.StunTimer = Math.Max(0, e.StunTimer - step); e.DriftRow = 0; continue; }
                 if (e.Def.ForgeInterval > 0) UpdateModForger(e, step);
                 if (e.EatLeft >= 0)
                 {
+                    e.DriftRow = 0;
                     e.EatLeft -= step;
                     if (e.EatTarget == null || !e.EatTarget.Alive) e.EatLeft = -1;
                     else if (e.EatLeft <= 0)
@@ -2632,6 +2634,7 @@ namespace GeneGearSim.Canonical
                 CanonicalUnit blocker = InBounds(e.Row, cell, Rows, Cols) ? EnemyBlockerAt(e.Row, cell) : null;
                 if (blocker != null && e.ColF - cell < 0.55)
                 {
+                    e.DriftRow = 0;
                     EnemyDamages(e, blocker, step);
                     continue;
                 }
@@ -2640,6 +2643,7 @@ namespace GeneGearSim.Canonical
                     CanonicalUnit rangedTarget = SelectAcidTarget(e);
                     if (rangedTarget != null)
                     {
+                        e.DriftRow = 0;
                         if (e.AttackCooldown <= 0)
                         {
                             e.AttackCooldown = e.Def.RangedInterval > 0 ? e.Def.RangedInterval : e.Interval;

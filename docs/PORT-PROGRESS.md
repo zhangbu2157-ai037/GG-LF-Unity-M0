@@ -244,7 +244,11 @@ still drives unconverted protocols; the Web-rule engine lives in
    E1 one, E2 three, E3 all within range (+60 for E3); each takes the same
    computed shot damage immediately. Added a regression test (primary still in
    flight, first behind target loses exactly 400 at E1).
-- Unity EditMode suite: 75 tests, all green (legacy + canonical).
+- **Spatial drift shedding**: stunned, eating, blocked, ranged-attacking and
+   control-immune enemies now clear spatial DriftRow instead of carrying old
+   momentum; control-immune enemies are pinned to zero as in Web. Added a
+   stunned/immune regression test.
+- Unity EditMode suite: 76 tests, all green (legacy + canonical).
 - **Title progress build check**: rebuilt the native player after profile
    names, wave records and corruption overlays. In a 1920×1080 title capture
    (test failures 3/5/1/0 restored afterward), the four seat glyphs showed

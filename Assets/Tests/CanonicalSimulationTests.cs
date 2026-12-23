@@ -1808,6 +1808,7 @@ public sealed class CanonicalSimulationTests
         for (int i = 0; i < 60; i++) sb.StepSandbox(0.05);
         Assert.AreEqual(60, sb.SandboxTicks);
         Assert.Less(e.Hp, 1000.0);
+        Assert.Greater(sb.SandboxDamageDealt, 0.0);
         Assert.AreEqual(0, sb.WaveIndex);
         Assert.AreEqual(1e6, sb.Core, 1e-9);
     }

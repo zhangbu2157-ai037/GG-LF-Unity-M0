@@ -398,7 +398,9 @@ still drives unconverted protocols; the Web-rule engine lives in
    HP/cells, full right-side stats panel (after fixing initial header clip).
    The observation log/report detail is still not ported.
 - **Codex live counters**: the overlay now also shows live sandbox kills,
-   leaks and tick count from the real simulation stats.
+   leaks, dealt damage and tick count from the real simulation stats;
+   SandboxDamageDealt now accumulates DamageEnemy amounts only in sandbox and
+   is asserted by the sandbox combat test.
 - **End-screen score detail**: the terminal panel now also shows the tracked
    score inputs for energy collected, weakened counter, collected parts and
    vines purged, alongside the existing kill/elite/inherit/mod/rot/core lines.

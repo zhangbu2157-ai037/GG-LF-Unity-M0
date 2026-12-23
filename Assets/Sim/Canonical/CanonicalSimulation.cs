@@ -255,6 +255,7 @@ namespace GeneGearSim.Canonical
         public bool IsSandbox;
         public int SandboxTicks;
         public CanonicalUnit SandboxUnit;
+        public double SandboxDamageDealt;
         public int WaveIndex;
         public int ClearedWave;
         public double PrepRemaining = 22;
@@ -1360,6 +1361,7 @@ namespace GeneGearSim.Canonical
         {
             if (enemy == null || !enemy.Alive || amount <= 0) return;
             if (ActiveUnitCountWith("chaos_singularity_device") > 0) amount *= 1.5;
+            if (IsSandbox) SandboxDamageDealt += amount;
             enemy.Hp -= amount;
         }
 

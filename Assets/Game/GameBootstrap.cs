@@ -59,8 +59,48 @@ public sealed class GameBootstrap : MonoBehaviour
         selectedMod = -1; recallMode = false;
     }
 
+    private GameObject modelRoot;
+    private float modelTimer;
+    private void SyncModels()
+    {
+        if (modelRoot == null) modelRoot = new GameObject("RuntimeUnitModels");
+        for (int i = modelRoot.transform.childCount - 1; i >= 0; i--)
+            Destroy(modelRoot.transform.GetChild(i).gameObject);
+        var cam = Camera.main; if (cam == null) return;
+        float[] rowEdge = { 0.320f, 0.385f, 0.455f, 0.535f, 0.635f, 0.825f };
+        System.Func<float,int,Vector3> World = (u, r) =>
+        {
+            float v = (rowEdge[r] + rowEdge[r+1]) * 0.5f;
+            float vv = (v - 0.320f) / 0.505f;
+            float x = Mathf.Lerp(Mathf.Lerp(0.303f,0.708f,u), Mathf.Lerp(0.103f,0.874f,u), vv);
+            return cam.ViewportToWorldPoint(new Vector3(x, 1f - v, 8f));
+        };
+        foreach (var u in sim.Units)
+        {
+            if (!u.Alive) continue;
+            var pose = u.Hp < u.MaxHp * 0.5 ? UnitModelFactory.Pose.Wounded
+                     : u.CooldownLeft > 0.6 ? UnitModelFactory.Pose.Attack : UnitModelFactory.Pose.Idle;
+            var m = UnitModelFactory.Build(u.Card, pose);
+            m.transform.SetParent(modelRoot.transform);
+            m.transform.position = World((u.Col + 0.5f) / Simulation.Cols, u.Row) + Vector3.down * 0.45f;
+            float sc = 0.32f + 0.1f * u.Row; m.transform.localScale = Vector3.one * sc;
+        }
+        foreach (var e in sim.Enemies)
+        {
+            if (!e.Alive) continue;
+            var pose = e.Hp < e.MaxHp * 0.5 ? UnitModelFactory.Pose.Wounded
+                     : e.AttackLeft > 0.6 ? UnitModelFactory.Pose.Attack : UnitModelFactory.Pose.Idle;
+            var m = UnitModelFactory.Build(e.Kind, pose);
+            m.transform.SetParent(modelRoot.transform);
+            m.transform.position = World(Mathf.Clamp01((float)e.X / Simulation.Cols), e.Row) + Vector3.down * 0.45f;
+            float sc = 0.32f + 0.1f * e.Row; m.transform.localScale = Vector3.one * sc;
+            m.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+        }
+    }
     private void Update()
     {
+        modelTimer += Time.deltaTime;
+        if (modelTimer > 0.4f) { modelTimer = 0f; SyncModels(); }
         acc += Time.deltaTime;
         while (acc >= Simulation.Dt) { sim.Step(); acc -= (float)Simulation.Dt; }
         if (sim.Phase == Phase.Won && unlockedWave < 2)

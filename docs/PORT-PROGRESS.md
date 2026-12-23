@@ -289,6 +289,10 @@ still drives unconverted protocols; the Web-rule engine lives in
    spatial area/space row band, ranger circle in space, etc. Non-attacking
    buildings are not tinted. This is a display approximation of the live
    envelopes, not the full Web range-outline renderer.
+- **12-second autosave**: canonical play now also snapshots every 12 simulated
+   seconds in prep/wave (in addition to wave-clear and terminal saves), using
+   the selected profile slot. The save clock is reset on new game and resumes
+   from the loaded sim time, so switching profiles cannot cross-save.
 - Unity EditMode suite: 82 tests, all green (legacy + canonical).
 - **Mote/HUD player build check**: rebuilt and ran the current native player at
    1920×1080 after the mote, expansion-shift and drift changes. Build reported

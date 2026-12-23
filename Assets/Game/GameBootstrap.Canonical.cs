@@ -20,6 +20,7 @@ public sealed partial class GameBootstrap
     private int canonSavedCleared;
     private SimPhase canonSavedPhase;
     private bool canonResultRecorded;
+    private double canonLastSaveAt;
     private struct CanonFloater { public double Row, Col, Amount; public float Life, MaxLife; public bool Heal; }
     private readonly List<CanonFloater> canonFloaters = new List<CanonFloater>();
     private readonly Dictionary<int, double> canonEnemyHpTrace = new Dictionary<int, double>();
@@ -51,6 +52,7 @@ public sealed partial class GameBootstrap
         canonSavedCleared = 0;
         canonSavedPhase = SimPhase.Prep;
         canonResultRecorded = false;
+        canonLastSaveAt = 0;
         canonCardArmed = true;
         canonSelectedCard = canon.Cards.Count > 0 ? canon.Cards[0].DefId : "sym_amp";
         canonPendingMod = null;
@@ -74,10 +76,12 @@ public sealed partial class GameBootstrap
     {
         if (canon == null) return;
         bool ended = canon.Phase == SimPhase.Won || canon.Phase == SimPhase.Lost;
-        if (canon.ClearedWave != canonSavedCleared || (ended && canonSavedPhase != canon.Phase))
+        bool interval = canon.Time - canonLastSaveAt >= 12;
+        if (canon.ClearedWave != canonSavedCleared || (ended && canonSavedPhase != canon.Phase) || interval)
         {
             canonSavedCleared = canon.ClearedWave;
             canonSavedPhase = canon.Phase;
+            canonLastSaveAt = canon.Time;
             CanonicalSaveSystem.Save(canon, TitleProgress.CurrentSlot);
         }
     }
@@ -103,6 +107,7 @@ public sealed partial class GameBootstrap
         canonSavedCleared = canon.ClearedWave;
         canonSavedPhase = canon.Phase;
         canonResultRecorded = canon.Phase == SimPhase.Won || canon.Phase == SimPhase.Lost;
+        canonLastSaveAt = canon.Time;
         ResetCanonicalFloatHud();
         if (modelRoot != null) modelRoot.SetActive(false);
         feed.Clear();

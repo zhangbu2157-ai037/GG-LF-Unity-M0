@@ -214,7 +214,10 @@ still drives unconverted protocols; the Web-rule engine lives in
    now includes `energyCollected ×0.35`. Motes, timer, RNG state and stat are
    saved/restored. Painting the pointer across a mote also banks it on the next
    Repaint frame, matching Web's hover-to-auto-collect quality-of-life path.
-- Unity EditMode suite: 69 tests, all green (legacy + canonical).
+- **Per-profile wave records**: the highest wave reached in prep/wave now
+   persists as `gg_progress[_slotN_]waves_<faction>` and never decreases. The
+   title faction cards append 最远 N 波; records are scoped per profile.
+- Unity EditMode suite: 70 tests, all green (legacy + canonical).
 - **Radiance trooper waves**: `ark_rad` now selects the nearest enemy in its
    circular range and spawns a wave anchored at cast time: starts radius 0.5,
    grows 2.0 cells/s to range, damage ticks every 0.25s and each enemy is hit

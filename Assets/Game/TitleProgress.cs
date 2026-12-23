@@ -56,6 +56,7 @@ public static class TitleProgress
     public static int Wins(string factionId) { return WinsFor(CurrentSlot, factionId); }
     public static int Fails(string factionId) { return FailsFor(CurrentSlot, factionId); }
     public static int Best(string factionId) { return BestFor(CurrentSlot, factionId); }
+    public static int Waves(string factionId) { return WavesFor(CurrentSlot, factionId); }
 
     public static int WinsFor(string slot, string factionId)
     {
@@ -72,9 +73,15 @@ public static class TitleProgress
         return PlayerPrefs.GetInt(Prefix(slot) + "best_" + factionId, 0);
     }
 
+    public static int WavesFor(string slot, string factionId)
+    {
+        return PlayerPrefs.GetInt(Prefix(slot) + "waves_" + factionId, 0);
+    }
+
     public static void RecordBest(string factionId, int score) { RecordBestFor(CurrentSlot, factionId, score); }
     public static void RecordWin(string factionId) { RecordWinFor(CurrentSlot, factionId); }
     public static void RecordFail(string factionId) { RecordFailFor(CurrentSlot, factionId); }
+    public static void RecordWave(string factionId, int reachedWave) { RecordWaveFor(CurrentSlot, factionId, reachedWave); }
 
     public static void RecordBestFor(string slot, string factionId, int score)
     {
@@ -92,6 +99,13 @@ public static class TitleProgress
     public static void RecordFailFor(string slot, string factionId)
     {
         PlayerPrefs.SetInt(Prefix(slot) + "fails_" + factionId, FailsFor(slot, factionId) + 1);
+        PlayerPrefs.Save();
+    }
+
+    public static void RecordWaveFor(string slot, string factionId, int reachedWave)
+    {
+        if (reachedWave <= WavesFor(slot, factionId)) return;
+        PlayerPrefs.SetInt(Prefix(slot) + "waves_" + factionId, reachedWave);
         PlayerPrefs.Save();
     }
 

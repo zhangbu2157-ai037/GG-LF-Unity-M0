@@ -8,7 +8,7 @@ with "Web parity".
 
 ## Verified in this iteration
 
-- **Unity EditMode suite: 69/69 passing** (`TestResults.xml` from the last full
+- **Unity EditMode suite: 70/70 passing** (`TestResults.xml` from the last full
   run; see `docs/PORT-PROGRESS.md` for the feature-by-feature history).
 - **Native player build**: 0 compile errors; ran at 1920×1080; exit code 0.
   A combat screenshot showed: selected-unit detail card, 03 live hostiles,
@@ -55,9 +55,9 @@ with "Web parity".
 
 1. **Profiles & corruption**: native now has three fixed independent save
    slots (slot1/2/3) with scoped saves, editable per-slot names and
-   win/fail/best counters (slot 1 preserves old keys). Still missing: unique
-   name validation, variable lawn numbers, per-save wave records and
-   failure-driven corruption cracks on the title glyphs.
+   win/fail/best/wave counters (slot 1 preserves old keys). Still missing:
+   unique name validation, variable lawn numbers and failure-driven corruption
+   cracks on the title glyphs.
 2. **Sandbox/codex**: Web's codex arena (`createSandbox`/`stepSandbox`) and its
    observation report/UI are not ported.
 3. **Movement / fields**: no step-corner path following or mid-walk rerouting;

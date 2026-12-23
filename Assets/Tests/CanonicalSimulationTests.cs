@@ -1152,6 +1152,31 @@ public sealed class CanonicalSimulationTests
     }
 
     [Test]
+    public void ProfileWaveRecordKeepsDeepestReachedWave()
+    {
+        string oldSlot = TitleProgress.CurrentSlot;
+        int oldWaves = PlayerPrefs.GetInt("gg_progress_slot3_waves_plant", 0);
+        try
+        {
+            PlayerPrefs.SetInt("gg_progress_slot3_waves_plant", 0);
+            TitleProgress.RecordWaveFor("slot3", "plant", 3);
+            Assert.AreEqual(3, TitleProgress.WavesFor("slot3", "plant"));
+            TitleProgress.RecordWaveFor("slot3", "plant", 5);
+            TitleProgress.RecordWaveFor("slot3", "plant", 2);
+            Assert.AreEqual(5, TitleProgress.WavesFor("slot3", "plant"));
+            TitleProgress.SetCurrentSlot("slot3");
+            TitleProgress.RecordWave("plant", 7);
+            Assert.AreEqual(7, TitleProgress.Waves("plant"));
+        }
+        finally
+        {
+            PlayerPrefs.SetInt("gg_progress_slot3_waves_plant", oldWaves);
+            TitleProgress.SetCurrentSlot(oldSlot);
+            PlayerPrefs.Save();
+        }
+    }
+
+    [Test]
     public void EnergyMotesSpawnInPrepAndCollectWithPlantBonusAndScore()
     {
         var s = new CanonicalSimulation("plant", 99u);

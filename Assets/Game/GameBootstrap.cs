@@ -143,6 +143,8 @@ public sealed partial class GameBootstrap : MonoBehaviour
                 acc -= (float)CanonicalSimulation.DefaultStep;
             }
             UpdateCanonicalSave();
+            if (canon.Phase == SimPhase.Prep || canon.Phase == SimPhase.Wave)
+                TitleProgress.RecordWave(canon.FactionId, canon.ActiveWaveId < 1 ? 1 : canon.ActiveWaveId);
             if ((canon.Phase == SimPhase.Won || canon.Phase == SimPhase.Lost) && !canonResultRecorded)
             {
                 canonResultRecorded = true;
@@ -377,7 +379,8 @@ public sealed partial class GameBootstrap : MonoBehaviour
             string progressId = i == 0 ? "plant" : i == 1 ? "human" : i == 2 ? "third" : "chaos";
             GUI.Label(new Rect(r.x + 14, r.y + 64, cw - 28, 18),
                 FactionStyle[i] + "   ·   胜 " + TitleProgress.Wins(progressId)
-                + "   最佳 " + TitleProgress.Best(progressId), Colored(GglfUi.DimS, GglfUi.FactionColor(i)));
+                + "   最佳 " + TitleProgress.Best(progressId)
+                + "   最远 " + TitleProgress.Waves(progressId) + " 波", Colored(GglfUi.DimS, GglfUi.FactionColor(i)));
             GUI.Label(new Rect(r.x + 14, r.y + 86, cw - 28, 36), FactionTagline[i], GglfUi.Label);
             if (chaosLocked)
                 GUI.Label(new Rect(r.x + 14, r.y + 118, cw - 28, 40), "未解锁 · 三种协议各通关 1 次", Colored(GglfUi.Small, GglfUi.Danger));

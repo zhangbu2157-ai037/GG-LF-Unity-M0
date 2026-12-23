@@ -1728,6 +1728,8 @@ namespace GeneGearSim.Canonical
             {
                 var u = Units[i];
                 if (!u.Alive) continue;
+                UpdateUnitMovement(u);
+                if (!u.Alive) continue;
                 if (u.CharmPhase > 0)
                 {
                     u.PhaseTimer = Math.Max(u.PhaseTimer, u.CharmPhase);
@@ -2520,6 +2522,7 @@ namespace GeneGearSim.Canonical
             unit.HighDecayTimer = 0;
             unit.EmpActivationTimer = 0;
             unit.MoveDuration = 0;
+            unit.MovePath.Clear();
             Bench.Insert(0, unit);
             while (Bench.Count > BenchCap)
             {
@@ -2680,6 +2683,52 @@ namespace GeneGearSim.Canonical
             return unit.MovePath[unit.MovePath.Count - 1];
         }
 
+        private void SyncUnitCellToMovePosition(CanonicalUnit unit, double row, double col)
+        {
+            var rows = new List<int>();
+            var cols = new List<int>();
+            for (int i = 0; i < 3; i++)
+            {
+                int r = i == 0 ? (int)Math.Floor(row + .5) : i == 1 ? (int)Math.Floor(row) : (int)Math.Ceiling(row);
+                int c = i == 0 ? (int)Math.Floor(col + .5) : i == 1 ? (int)Math.Floor(col) : (int)Math.Ceiling(col);
+                r = Math.Max(0, Math.Min(Rows - 1, r)); c = Math.Max(0, Math.Min(Cols - 1, c));
+                if (!rows.Contains(r)) rows.Add(r);
+                if (!cols.Contains(c)) cols.Add(c);
+            }
+            double bestDistance = double.MaxValue;
+            int bestRow = unit.Row, bestCol = unit.Col;
+            foreach (int r in rows)
+                foreach (int c in cols)
+                {
+                    var other = UnitAtCell(r, c);
+                    if (other != null && other != unit) continue;
+                    double dr = r - row, dc = c - col;
+                    double distance = dr * dr + dc * dc;
+                    if (distance < bestDistance) { bestDistance = distance; bestRow = r; bestCol = c; }
+                }
+            if (bestRow == unit.Row && bestCol == unit.Col) return;
+            unit.Row = bestRow; unit.Col = bestCol;
+            RefreshPlantSynergy();
+        }
+
+        private void UpdateUnitMovement(CanonicalUnit unit)
+        {
+            if (unit.MoveDuration <= 0) return;
+            double elapsed = Math.Max(0, Time - unit.MoveStartTime);
+            double t = Math.Min(1, elapsed / unit.MoveDuration);
+            var pos = MoveVisualPoint(unit, t);
+            SyncUnitCellToMovePosition(unit, pos.Row, pos.Col);
+            if (t >= 1 - 1e-12)
+            {
+                int endRow = (int)Math.Floor(pos.Row + .5), endCol = (int)Math.Floor(pos.Col + .5);
+                var occupant = UnitAtCell(endRow, endCol);
+                if (occupant == null || occupant == unit) { unit.Row = endRow; unit.Col = endCol; }
+                unit.MoveDuration = 0;
+                unit.MovePath.Clear();
+                RefreshPlantSynergy();
+            }
+        }
+
         public bool OrderUnitMove(int unitId, int row, int col)
         {
             if (Phase != SimPhase.Prep && Phase != SimPhase.Wave)
@@ -2715,8 +2764,6 @@ namespace GeneGearSim.Canonical
             unit.MoveFromRow = fromRow; unit.MoveFromCol = fromCol;
             unit.MoveStartTime = Time; unit.MoveDuration = Math.Max(.12, direct / speed);
             unit.MovePath = BuildMovePath(fromRow, fromCol, row, col);
-            unit.Row = row; unit.Col = col;
-            RefreshPlantSynergy();
             LastError = "";
             return true;
         }
@@ -3755,6 +3802,11 @@ namespace GeneGearSim.Canonical
             {
                 u.Row += offset; u.Col += offset;
                 u.MoveFromRow += offset; u.MoveFromCol += offset;
+                for (int pi = 0; pi < u.MovePath.Count; pi++)
+                {
+                    var point = u.MovePath[pi]; point.Row += offset; point.Col += offset;
+                    u.MovePath[pi] = point;
+                }
                 foreach (var wave in u.RadWaves) { wave.Row += offset; wave.Col += offset; }
             }
             foreach (var e in Enemies)

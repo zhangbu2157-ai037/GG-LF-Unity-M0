@@ -355,13 +355,17 @@ still drives unconverted protocols; the Web-rule engine lives in
    half a cell. All such unit anchors now use `u.Col`. Updated the radiance
    wave delayed-tick test to its corrected arrival time and added an
    overlapping-enemy regression test (old anchor missed it, new anchor hits).
-- **Visual corner path for redeploys**: `OrderUnitMove` now builds the
-   Web-style corner lattice route (start → best cell vertex → horizontal then
-   vertical vertex leg → destination corner → center), and the rendered unit
-   interpolates along that polyline instead of a straight line. The path is
-   saved with the unit. This is a visual-only improvement so far: simulation
-   Row/Col still commit to the destination immediately, with no intermediate
-   combat position or mid-walk rerouting. Added a corner-route test.
+- **Real-time corner path movement**: `OrderUnitMove` no longer commits the
+   unit to its destination immediately. It builds the Web-style corner lattice
+   route (start → best cell vertex → horizontal then vertical vertex leg →
+   destination corner → center), and each unit update advances along the
+   polyline using nearest-free cell selection among the rounded/floor/ceil
+   candidate cells. Row/Col therefore move in real time through intermediate
+   cells, and the unit remains combat-capable at those positions. Paths are
+   saved, shifted by board expansion, cleared on recall, and the renderer
+   follows the same polyline. If the destination is claimed while walking the
+   native unit stops safely at its last free cell (Web reroutes to a nearby
+   free cell); that reroute is still open.
 - Unity EditMode suite: 92 tests, all green (legacy + canonical).
 - **Latest player launch sanity**: rebuilt the native player with the
    mixed-tech instability, blocked-time hunger, immune-reality, rewind-charm

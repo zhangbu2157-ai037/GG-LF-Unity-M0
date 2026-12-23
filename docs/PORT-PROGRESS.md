@@ -222,7 +222,11 @@ still drives unconverted protocols; the Web-rule engine lives in
    darkens its glyph toward red and overlays up to five procedural crack
    strokes; at 5/5 the glyph is fully reddened. This is an approximation of the
    Web SVG crack art, not the original crack texture set.
-- Unity EditMode suite: 70 tests, all green (legacy + canonical).
+- **Unique profile names**: `TitleProgress.SetNameFor` now returns success and
+   rejects names already used by another slot (case-insensitive, trimmed);
+   the title text field keeps the previous valid name when a collision is
+   typed. Empty names still fall back to 守备者 0N.
+- Unity EditMode suite: 71 tests, all green (legacy + canonical).
 - **Radiance trooper waves**: `ark_rad` now selects the nearest enemy in its
    circular range and spawns a wave anchored at cast time: starts radius 0.5,
    grows 2.0 cells/s to range, damage ticks every 0.25s and each enemy is hit

@@ -38,13 +38,27 @@ public static class TitleProgress
         return string.IsNullOrEmpty(name) ? "守备者 " + SlotNumber(slot) : name;
     }
 
-    public static void SetNameFor(string slot, string name)
+    public static bool IsNameTakenByOtherSlot(string slot, string name)
+    {
+        name = (name ?? "").Trim();
+        if (name.Length == 0) return false;
+        foreach (var other in Slots)
+        {
+            if (other == slot) continue;
+            if (string.Equals(NameFor(other), name, StringComparison.OrdinalIgnoreCase)) return true;
+        }
+        return false;
+    }
+
+    public static bool SetNameFor(string slot, string name)
     {
         name = (name ?? "").Replace("\n", " ").Replace("\r", " ").Trim();
         if (name.Length > 16) name = name.Substring(0, 16);
+        if (IsNameTakenByOtherSlot(slot, name)) return false;
         if (name.Length == 0) PlayerPrefs.DeleteKey("gg_profile_name_" + slot);
         else PlayerPrefs.SetString("gg_profile_name_" + slot, name);
         PlayerPrefs.Save();
+        return true;
     }
 
     private static string Prefix(string slot)

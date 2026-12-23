@@ -17,10 +17,10 @@ Implemented so far: all 40 cards and 8 enemies, 10 campaign waves, Chaos
 endless waves, mods/warehouse/bench, Arkfall and Observer core rules, saved
 runs, procedural audio, glyph atlas, two-column card grid, inspector, HUD,
 projectiles and damage floaters. The last verified EditMode run was
-**70/70 passing**. A player build was run at 1920×1080 and exited 0.
+**71/71 passing**. A player build was run at 1920×1080 and exited 0.
 
-Remaining work is listed in the status audit: name-collision rules and exact
-corruption-title art, codex sandbox, corner-path movement and unified acceleration
+Remaining work is listed in the status audit: exact corruption-title art,
+codex sandbox, corner-path movement and unified acceleration
 fields, some Arkfall/Observer edge rules, more combat/UI art and an automated
 real-combat clear proof.
 
@@ -51,7 +51,7 @@ Unity.exe -batchmode -runTests -testPlatform EditMode -projectPath <repo> `
   -testResults <result.xml> -logFile <log> -nographics
 ```
 
-The last full suite was 70 tests, all green. The Web differential formation
+The last full suite was 71 tests, all green. The Web differential formation
 probe is in [Tools/Parity/README.md](Tools/Parity/README.md); the Web data
 extractor is under `Tools/Data` and generated card/enemy/mod data is in
 `Assets/Sim/GameData.cs`.

@@ -1177,6 +1177,32 @@ public sealed class CanonicalSimulationTests
     }
 
     [Test]
+    public void ProfileNamesRejectCollisionsWithOtherSlots()
+    {
+        string[] raw = new string[3];
+        for (int i = 0; i < 3; i++) raw[i] = PlayerPrefs.GetString("gg_profile_name_" + TitleProgress.Slots[i], "");
+        try
+        {
+            Assert.IsTrue(TitleProgress.SetNameFor("slot1", "阿尔法"));
+            Assert.IsTrue(TitleProgress.SetNameFor("slot2", "贝塔"));
+            Assert.IsFalse(TitleProgress.SetNameFor("slot2", "阿尔法"));
+            Assert.AreEqual("贝塔", TitleProgress.NameFor("slot2"));
+            Assert.IsFalse(TitleProgress.SetNameFor("slot2", "  阿尔法  "));
+            Assert.IsTrue(TitleProgress.SetNameFor("slot2", "  伽马  "));
+            Assert.AreEqual("伽马", TitleProgress.NameFor("slot2"));
+        }
+        finally
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                if (raw[i].Length == 0) PlayerPrefs.DeleteKey("gg_profile_name_" + TitleProgress.Slots[i]);
+                else PlayerPrefs.SetString("gg_profile_name_" + TitleProgress.Slots[i], raw[i]);
+            }
+            PlayerPrefs.Save();
+        }
+    }
+
+    [Test]
     public void EnergyMotesSpawnInPrepAndCollectWithPlantBonusAndScore()
     {
         var s = new CanonicalSimulation("plant", 99u);

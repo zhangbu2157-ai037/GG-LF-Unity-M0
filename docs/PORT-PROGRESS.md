@@ -158,7 +158,11 @@ still drives unconverted protocols; the Web-rule engine lives in
    marked; ranger hits use the same formula. Plant clean-lawn ×1.2 and regen
    now use `FactionHas('plant')`, so they also apply to every unit in Chaos.
    Multi-volley cleans up the same condition.
-- Unity EditMode suite: 63 tests, all green (legacy + canonical).
+- **Arkfall wall purification**: every tick the wall reasserts a 1s rot block
+   and clears its own cell; E>=2 pulses every 1.0s — E2 clears one rot cell in
+   its 5x5 area, E3 clears all of the 3x3 then one more in the 5x5, E4 clears
+   all of the 5x5. Purged cells get a 2s rot-block window.
+- Unity EditMode suite: 64 tests, all green (legacy + canonical).
 - **Radiance trooper waves**: `ark_rad` now selects the nearest enemy in its
    circular range and spawns a wave anchored at cast time: starts radius 0.5,
    grows 2.0 cells/s to range, damage ticks every 0.25s and each enemy is hit

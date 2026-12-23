@@ -1139,4 +1139,24 @@ public sealed class CanonicalSimulationTests
         for (int i = 0; i < 12; i++) s.Update(0.05);
         Assert.AreEqual(26.8, target.Hp, 1e-9);
     }
+
+    [Test]
+    public void ArkWallAtE2PurgesOneRotInItsFiveByFiveArea()
+    {
+        var s = HumanBoard();
+        Assert.IsTrue(s.TryDeploy("ark_oil", 2, 2));
+        Assert.IsTrue(s.TryDeploy("ark_accel", 4, 3));
+        Assert.IsTrue(s.TryDeploy("ark_amp", 5, 1));
+        s.Slot("ark_amp").Cooldown = 0;
+        Assert.IsTrue(s.TryDeploy("ark_amp", 0, 1));
+        Assert.IsTrue(s.TryDeploy("ark_guard", 3, 2));
+        Assert.IsTrue(s.TryDeploy("ark_wall", 3, 0));
+        Assert.AreEqual(2, s.ELevel);
+        s.Cells[3, 1].Prion = true; s.PrionTotal++;
+        s.Cells[3, 2].Prion = true; s.PrionTotal++;
+        s.Update(0.05);
+        Assert.IsFalse(s.Cells[3, 1].Prion);
+        Assert.IsTrue(s.Cells[3, 2].Prion);
+        Assert.Greater(s.Cells[3, 1].PrionBlockUntil, s.Time);
+    }
 }

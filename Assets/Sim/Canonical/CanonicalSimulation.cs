@@ -1591,6 +1591,7 @@ namespace GeneGearSim.Canonical
                     UpdateRadianceWaves(u, step);
                     UpdateArkRadPurge(u, step);
                 }
+                if (u.Ability == "ark_wall") UpdateArkWall(u, step);
                 if (u.Stability < OverloadThreshold && u.Hp > u.MaxHp * 0.10)
                     u.Hp = Math.Max(u.MaxHp * 0.10, u.Hp - u.MaxHp * 0.10 * step);
                 if (u.Regen > 0) u.Hp = Math.Min(u.MaxHp, u.Hp + u.Regen * step);
@@ -1935,6 +1936,36 @@ namespace GeneGearSim.Canonical
                     ClearPrion(r, c);
                     Cells[r, c].PrionBlockUntil = Time + 2;
                     if (u.Level < 4) return;
+                }
+        }
+
+        private void UpdateArkWall(CanonicalUnit u, double step)
+        {
+            if (!InBounds(u.Row, u.Col, Rows, Cols)) return;
+            Cells[u.Row, u.Col].PrionBlockUntil = Time + 1;
+            ClearPrion(u.Row, u.Col);
+            if (u.Level < 2) return;
+            u.AbilityTimer -= step;
+            if (u.AbilityTimer > 0) return;
+            u.AbilityTimer = 1.0;
+            if (u.Level >= 4) PurgeRotArea(u, 2, true);
+            else if (u.Level >= 3)
+            {
+                PurgeRotArea(u, 1, true);
+                PurgeRotArea(u, 2, false);
+            }
+            else PurgeRotArea(u, 2, false);
+        }
+
+        private void PurgeRotArea(CanonicalUnit u, int radius, bool all)
+        {
+            for (int r = Math.Max(0, u.Row - radius); r <= Math.Min(Rows - 1, u.Row + radius); r++)
+                for (int c = Math.Max(0, u.Col - radius); c <= Math.Min(Cols - 1, u.Col + radius); c++)
+                {
+                    if (!Cells[r, c].Prion) continue;
+                    ClearPrion(r, c);
+                    Cells[r, c].PrionBlockUntil = Time + 2;
+                    if (!all) return;
                 }
         }
 

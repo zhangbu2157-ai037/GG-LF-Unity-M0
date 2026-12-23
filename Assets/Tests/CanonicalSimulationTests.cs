@@ -1813,6 +1813,22 @@ public sealed class CanonicalSimulationTests
     }
 
     [Test]
+    public void SandboxArenaSpawnsWebFiveEnemyLayout()
+    {
+        var sb = CanonicalSimulation.CreateSandbox("sprout");
+        var enemies = sb.SpawnSandboxArenaEnemies();
+        Assert.AreEqual(5, enemies.Count);
+        string[] expected = { "biter", "blightlord", "crawler", "wallbreaker", "silencer" };
+        for (int i = 0; i < expected.Length; i++)
+        {
+            Assert.AreEqual(expected[i], enemies[i].TypeId);
+            Assert.AreEqual(i, enemies[i].Row);
+            Assert.AreEqual(4.0, enemies[i].ColF, 1e-9);
+        }
+        Assert.AreEqual(5, sb.Enemies.Count);
+    }
+
+    [Test]
     public void InfiniteEnergyFillPolicyWinsAllTenWavesByRealCombat()
     {
         var s = new CanonicalSimulation("plant", 123u);

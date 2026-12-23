@@ -1756,6 +1756,19 @@ namespace GeneGearSim.Canonical
             SandboxTicks += 1;
         }
 
+        public List<CanonicalEnemy> SpawnSandboxArenaEnemies()
+        {
+            var list = new List<CanonicalEnemy>();
+            if (!IsSandbox) return list;
+            string[] types = { "biter", "blightlord", "crawler", "wallbreaker", "silencer" };
+            for (int row = 0; row < types.Length && row < Rows; row++)
+            {
+                var e = SpawnEnemyAt(types[row], row, Cols - 1);
+                if (e != null) list.Add(e);
+            }
+            return list;
+        }
+
         public void RecalculateAfterLoad()
         {
             spawnPulseSet.Clear();

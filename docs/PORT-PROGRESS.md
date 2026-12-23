@@ -385,7 +385,11 @@ still drives unconverted protocols; the Web-rule engine lives in
    leaving a 20-tick timing delta. This proves wave-10 combat completion; it
    is not a normal-economy balance proof (the still-losing low-energy bot
    loses wave 8 on both engines).
-- Unity EditMode suite: 96 tests, all green (legacy + canonical).
+- **Codex five-enemy arena layout**: `SpawnSandboxArenaEnemies()` now spawns
+   the Web arena's representatives in rows 0–4 at the rightmost column:
+   biter, blightlord, crawler, wallbreaker, silencer. Added a layout test
+   (types, rows, ColF=4, count) for parity with Web's `arenaEnemyLayout`.
+- Unity EditMode suite: 97 tests, all green (legacy + canonical).
 - **Latest player launch sanity**: rebuilt the native player with the
    mixed-tech instability, blocked-time hunger, immune-reality, rewind-charm
    and per-source shield changes (0 compile errors). The player stayed alive on

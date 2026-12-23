@@ -1784,4 +1784,31 @@ public sealed class CanonicalSimulationTests
         Assert.AreEqual(3, unit.Row);
         Assert.AreEqual(1, unit.Col);
     }
+
+    [Test]
+    public void SandboxCreatesNeutralFiveByFiveArenaWithTheObservedUnit()
+    {
+        var sb = CanonicalSimulation.CreateSandbox("multi_shooter");
+        Assert.IsTrue(sb.IsSandbox);
+        Assert.AreEqual(5, sb.Rows);
+        Assert.AreEqual(5, sb.Cols);
+        Assert.IsNotNull(sb.SandboxUnit);
+        Assert.AreSame(sb.SandboxUnit, sb.UnitAtCell(2, 2));
+        Assert.AreEqual(0, sb.PrionTotal);
+        foreach (var cell in sb.Cells) Assert.AreEqual(WebTerrain.Undefined, cell.Terrain);
+        Assert.Throws<ArgumentException>(() => CanonicalSimulation.CreateSandbox("ark_barrage"));
+    }
+
+    [Test]
+    public void SandboxStepsRealCombatWithoutCampaignSystems()
+    {
+        var sb = CanonicalSimulation.CreateSandbox("ark_infantry");
+        var e = sb.SpawnEnemyAt("crawler", 2, 4.0, 1000);
+        e.Speed = 0;
+        for (int i = 0; i < 60; i++) sb.StepSandbox(0.05);
+        Assert.AreEqual(60, sb.SandboxTicks);
+        Assert.Less(e.Hp, 1000.0);
+        Assert.AreEqual(0, sb.WaveIndex);
+        Assert.AreEqual(1e6, sb.Core, 1e-9);
+    }
 }

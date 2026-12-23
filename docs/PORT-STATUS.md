@@ -8,7 +8,7 @@ with "Web parity".
 
 ## Verified in this iteration
 
-- **Unity EditMode suite: 93/93 passing** (re-run after the mid-walk reroute update;
+- **Unity EditMode suite: 95/95 passing** (re-run after the headless-sandbox tests;
   see `docs/PORT-PROGRESS.md` for the feature-by-feature history).
 - **Native player build**: 0 compile errors; ran at 1920×1080; exit code 0.
   A combat screenshot showed: selected-unit detail card, 03 live hostiles,
@@ -65,8 +65,10 @@ with "Web parity".
    trimmed, length-capped and collision-checked against other slots; the three
    profiles map to lawn codes 03/04/05. Still missing: the exact Web SVG crack
    texture art / corruption stage styling.
-2. **Sandbox/codex**: Web's codex arena (`createSandbox`/`stepSandbox`) and its
-   observation report/UI are not ported.
+2. **Sandbox/codex**: the headless arena core now exists
+   (`CanonicalSimulation.CreateSandbox` / `StepSandbox`, neutral 5×5 with a
+   centered observed unit and real combat passes), but the codex observation
+   log/report and its browser-style UI are not ported yet.
 3. **Movement / fields**: redeploys follow the cell-corner path in real time
    with intermediate Row/Col cell sync and combat, mid-walk rerouting to a
    nearest free cell from the fractional path anchor, and destination

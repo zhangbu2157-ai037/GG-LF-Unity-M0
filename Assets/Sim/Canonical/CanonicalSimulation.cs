@@ -252,6 +252,9 @@ namespace GeneGearSim.Canonical
         public WebCell[,] Cells;
         public SimPhase Phase = SimPhase.Prep;
         public double Time;
+        public bool IsSandbox;
+        public int SandboxTicks;
+        public CanonicalUnit SandboxUnit;
         public int WaveIndex;
         public int ClearedWave;
         public double PrepRemaining = 22;
@@ -1695,6 +1698,63 @@ namespace GeneGearSim.Canonical
         }
 
         public void Step() { Update(DefaultStep); }
+
+        public static CanonicalSimulation CreateSandbox(string cardId, uint seed = 0x5EED, int rows = 5)
+        {
+            var def = GameData.Card(cardId);
+            if (def == null) throw new ArgumentException("未知单位：" + cardId);
+            if (def.Kind != "unit") throw new ArgumentException("图鉴沙盒只支持单位卡：" + cardId);
+            var s = new CanonicalSimulation(def.Faction, seed, rows);
+            s.IsSandbox = true;
+            s.Phase = SimPhase.Prep;
+            s.PrepRemaining = 1e9; s.PrepDuration = 1e9;
+            s.Energy = 1e6;
+            s.Core = 1e6; s.CoreMax = 1e6;
+            s.WaveHpMul = 1; s.WaveDmgMul = 1;
+            s.ClearSandboxLawn();
+            int size = Math.Max(1, (int)Math.Round(def.Footprint));
+            int row = Math.Max(0, (rows - size) / 2), col = Math.Max(0, (rows - size) / 2);
+            var cells = new List<int[]>();
+            foreach (var cell in s.Footprint(row, col, size)) cells.Add(cell);
+            s.PlaceUnit(def, row, col, cells);
+            s.SandboxUnit = s.Units[s.Units.Count - 1];
+            s.ClearSandboxLawn();
+            s.RefreshPlantSynergy();
+            return s;
+        }
+
+        private void ClearSandboxLawn()
+        {
+            for (int r = 0; r < Rows; r++)
+                for (int c = 0; c < Cols; c++)
+                {
+                    var cell = Cells[r, c];
+                    cell.Terrain = WebTerrain.Undefined;
+                    cell.Prion = false; cell.PrionBlockUntil = 0; cell.Phase = 0;
+                    cell.VineOwner = null; cell.VineSlow = 0; cell.VineRegen = 0;
+                }
+            PrionTotal = 0;
+        }
+
+        public void StepSandbox(double dt)
+        {
+            if (!IsSandbox) return;
+            double step = Math.Max(0, Math.Min(.08, dt));
+            if (step <= 0) return;
+            Time += step;
+            UpdateSuppressionAura();
+            RefreshPlantSynergy();
+            UpdateUnits(step);
+            UpdatePendingShots(step);
+            UpdateEnemies(step);
+            UpdateObserverWorld(step);
+            UpdateAcidCells(step);
+            UpdateVineNetwork(step);
+            UpdateProjectiles(step);
+            UpdateCorpses(step);
+            ProcessDeaths();
+            SandboxTicks += 1;
+        }
 
         public void RecalculateAfterLoad()
         {

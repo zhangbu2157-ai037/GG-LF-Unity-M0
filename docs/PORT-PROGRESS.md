@@ -370,7 +370,14 @@ still drives unconverted protocols; the Web-rule engine lives in
    now starts at the exact fractional position on the old polyline (the test
    asserts a non-integer start point), and its duration is measured from that
    anchor.
-- Unity EditMode suite: 93 tests, all green (legacy + canonical).
+- **Headless codex sandbox core**: added `CanonicalSimulation.CreateSandbox`
+   (unit cards only; neutral 5×5 arena; unit centered; Energy/Core 1e6;
+   clear sandbox flag/ticks/observed unit) and `StepSandbox`, which runs the
+   real unit/enemy/projectile/observer/vine update passes without campaign
+   waves, economy, motes or rot spread. Tests cover neutral terrain, rejection
+   of non-unit cards and real combat damage over 60 sandbox ticks. The codex
+   observation log/report and UI rendering are not ported yet.
+- Unity EditMode suite: 95 tests, all green (legacy + canonical).
 - **Latest player launch sanity**: rebuilt the native player with the
    mixed-tech instability, blocked-time hunger, immune-reality, rewind-charm
    and per-source shield changes (0 compile errors). The player stayed alive on

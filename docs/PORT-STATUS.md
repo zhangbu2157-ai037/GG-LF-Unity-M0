@@ -85,8 +85,11 @@ with "Web parity".
    damage-type hit FX, exact typography/layout and animations are simplified.
 6. **Validation**: the scripted infinite-energy fill policy now clears all ten
    waves by real combat on native (Won, 525 kills, 0 leaks, core 220) and on
-   Web (guard 6835 vs native 6815). The low-energy bot still loses at wave 8
-   on both; no verified normal-economy release playthrough against Web yet.
+   Web (guard 6835 vs native 6815). The Web repo robot also has a
+   normal-economy win (plant/balanced/seed1000, wave10, 100% core, 0 leaks,
+   2081.4s). Native replay of its 975 action records currently diverges at
+   wave5 (action mapping is not equivalent), so no verified native
+   normal-economy campaign win yet.
 7. **Score parity**: all terms of Web `scoreGame` now have native counters —
    energyCollected via clickable/hover motes (×0.35), weakened via the public
    `WeakenEnemy` operation (×8), plus the earlier kill/elite/inherit/mod/part/

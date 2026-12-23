@@ -402,6 +402,13 @@ still drives unconverted protocols; the Web-rule engine lives in
 - **End-screen score detail**: the terminal panel now also shows the tracked
    score inputs for energy collected, weakened counter, collected parts and
    vines purged, alongside the existing kill/elite/inherit/mod/rot/core lines.
+- **Web normal-economy robot reference**: ran the Web repo's own robot once
+   (`gg-robot`: `npm run play -- --factions=plant --personas=balanced --games=1
+   --seed=1000`); it reports a win through wave 10 with 100% core, 0 leaks and
+   mean 2081.4s, using sprout/devourer/spore_reclaimer without multishooters.
+   A first native replay of its 975 action records diverged by wave 5 because
+   collect/bench/install-mod replay mapping is not equivalent (505 actions
+   accepted, 470 failed), so this is a Web reference, not a native proof yet.
 - Unity EditMode suite: 97 tests, all green (legacy + canonical).
 - **Latest player launch sanity**: rebuilt the native player with the
    mixed-tech instability, blocked-time hunger, immune-reality, rewind-charm

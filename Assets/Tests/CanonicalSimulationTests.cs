@@ -566,4 +566,73 @@ public sealed class CanonicalSimulationTests
         Assert.AreEqual(982.0, b.Hp, 1e-9);
         Assert.Greater(rad.ShieldHp, 1000.0);
     }
+
+    private static CanonicalSimulation ThirdBoard()
+    {
+        var s = new CanonicalSimulation("third", 51u);
+        s.Energy = 1000000;
+        return s;
+    }
+
+    [Test]
+    public void ObserverEnergyNodeAndHighEnergyRanger()
+    {
+        var s = ThirdBoard();
+        Assert.AreEqual(0.1, s.EnergyPerSecond(), 1e-9);
+        Assert.IsTrue(s.TryDeploy("space_accumulator", 2, 2));
+        Assert.AreEqual(3.1, s.EnergyPerSecond(), 1e-9);
+        Assert.IsTrue(s.TryDeploy("protocol_tower", 2, 3));
+        Assert.AreEqual(2.1, s.EnergyPerSecond(), 1e-9);
+        Assert.IsTrue(s.TryDeploy("observer", 2, 4));
+        var ranger = s.UnitAtCell(2, 4);
+        Assert.IsTrue(ranger.ObsHigh);
+        Assert.IsFalse(ranger.ObsSpace);
+        var target = s.SpawnEnemyAt("crawler", 2, 6.0, 100);
+        target.Speed = 0;
+        for (int i = 0; i < 8; i++) s.Update(0.05);
+        Assert.AreEqual(70.0, target.Hp, 1e-9);
+        Assert.Greater(target.MarkTimer, 0.0);
+
+        var victim = s.SpawnEnemyAt("crawler", 3, 0.5, 1000);
+        Assert.IsTrue(s.TryDeploy("emp_beacon", 3, 0));
+        Assert.AreEqual(900.0, victim.Hp, 1e-9);
+        Assert.AreEqual(5.0, victim.StunTimer, 1e-9);
+    }
+
+    [Test]
+    public void GravityControllerPullsDamagesAndGivesObserverSpaceState()
+    {
+        var s = ThirdBoard();
+        Assert.IsTrue(s.TryDeploy("space_accumulator", 2, 2));
+        Assert.IsTrue(s.TryDeploy("protocol_tower", 2, 3));
+        Assert.IsTrue(s.TryDeploy("gravity_controller", 3, 3));
+        Assert.IsTrue(s.TryDeploy("observer", 2, 1));
+        var observer = s.UnitAtCell(2, 1);
+        Assert.IsTrue(observer.ObsSpace);
+        var e = s.SpawnEnemyAt("crawler", 3, 5.0, 2000);
+        e.Speed = 0;
+        for (int i = 0; i < 40; i++) s.Update(0.05);
+        Assert.Less(e.ColF, 4.0);
+        Assert.Less(e.Hp, 2000.0);
+        Assert.IsTrue(s.TryDeploy("gravity_lens", 3, 5));
+        Assert.AreEqual(1, s.GravityLensFields.Count);
+    }
+
+    [Test]
+    public void PhaseAnchorBlocksDamageWhilePhasing()
+    {
+        var s = ThirdBoard();
+        Assert.IsTrue(s.TryDeploy("space_accumulator", 2, 2));
+        Assert.IsTrue(s.TryDeploy("protocol_tower", 2, 3));
+        Assert.IsTrue(s.TryDeploy("phase_anchor", 2, 4));
+        var anchor = s.UnitAtCell(2, 4);
+        var e = s.SpawnEnemyAt("crawler", 2, 4.5, 4200);
+        e.Speed = 0;
+        for (int i = 0; i < 121; i++) s.Update(0.05);
+        Assert.Greater(anchor.PhaseTimer, 0.0);
+        double before = anchor.Hp;
+        e.AttackCooldown = 0;
+        s.Update(0.05);
+        Assert.AreEqual(before, anchor.Hp, 1e-9);
+    }
 }

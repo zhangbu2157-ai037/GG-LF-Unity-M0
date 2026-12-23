@@ -25,7 +25,8 @@ public sealed partial class GameBootstrap
     {
         mode = startMode;
         canonMode = true;
-        canon = new CanonicalSimulation(startMode == ProtocolMode.Ark ? "human" : "plant",
+        canon = new CanonicalSimulation(startMode == ProtocolMode.Ark ? "human"
+            : startMode == ProtocolMode.Observer ? "third" : "plant",
             (uint)(12345 + Environment.TickCount % 100000));
         canonCardArmed = true;
         canonSelectedCard = canon.Cards.Count > 0 ? canon.Cards[0].DefId : "sym_amp";

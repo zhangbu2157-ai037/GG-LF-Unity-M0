@@ -36,11 +36,19 @@ still drives unconverted protocols; the Web-rule engine lives in
    4s-delay regeneration, artillery barrage + rot blocker, emergency heal,
    infantry/sniper projectiles, rot-wall, radiation trooper area strike,
    shield trooper ally shield grants, arc scatterer chain falloff.
-- **Canonical in-game view for Symbiosis and Arkfall**: starting either from the
-   title uses `CanonicalSimulation` via `GameBootstrap.Canonical.cs` — diamond
+- **Observer foundation (canonical)**: all 11 Observer cards are deployable.
+   Accumulator/node energy, node beam damage ticks and high-energy 3x3/beam
+   state, curvature drain cooldown reduction, gravity controller pull +
+   singularity drain, gravity lens field, EMP stun/damage/rot clear, ranger
+   lane/circle marks, frequency slow/debuff/high execute, phase anchor phase
+   invulnerability + burst, plus baseline ranger/temporal/spatial actions.
+- **Canonical in-game view for Symbiosis, Arkfall and Observer**: starting any of
+   the three from the title uses `CanonicalSimulation` via
+   `GameBootstrap.Canonical.cs` — diamond
    board following expansion, live energy rate, 12-card rail, warehouse/mod
    buttons, corpse excision, inspector, early-start button, pause/help/end and
-   hotkeys. Observer and Chaos still use the legacy M1 view.
+   hotkeys. Chaos still uses the legacy M1 view.
+- Unity EditMode suite: 39 tests, all green (legacy + canonical).
 
 ## Not yet in canonical engine
 
@@ -50,10 +58,14 @@ still drives unconverted protocols; the Web-rule engine lives in
    shield trooper damage transfer at E>=1, progressive radiation rings at
    0.25s cadence and accelerated rot cleanse, shield source caps, exact
    corruption/rot interactions.
-- Observer, Chaos, endless counts, saves, sandbox, audio, art and full UI parity.
+- Observer exact riders: EMP shock fields and scatter state, spatial observer
+   projected phase/pull fields, temporal observer rewind and graveyard revival,
+   curvature amp drain slider and ally energy discount, full stance-driven
+   spatial attack envelopes; Chaos (5 cards + mixed rules), endless counts,
+   saves, sandbox, audio, art and full UI parity.
 
 ## Next order
 
-1. Port Observer (8 cards, observation network) then Chaos (5 cards + mixed rules).
-2. Complete remaining Arkfall riders and enemy/mod parity, including bench.
+1. Complete Observer stances/EMP fields/chrono revival and curvature slider.
+2. Port Chaos (5 cards + mixed rules), then remaining Arkfall riders and bench.
 3. Move the remaining screens to canonical, then saves/audio/art polish.

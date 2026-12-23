@@ -1147,7 +1147,7 @@ namespace GeneGearSim.Canonical
         public bool StartWave()
         {
             if (Phase != SimPhase.Prep) return false;
-            var wave = GameData.Waves[WaveIndex];
+            var wave = CurrentWave();
             Phase = SimPhase.Wave;
             PrepRemaining = 0;
             SpawnQueue.Clear();
@@ -1213,7 +1213,8 @@ namespace GeneGearSim.Canonical
             for (int i = 0; i < wave.Entries.Length; i++)
                 queue.Add(new SpawnEntry { Type = wave.Entries[i].Type, Row = (i * rowStep + waveId * 3) % rows });
             int eliteCount;
-            if (!GameData.EliteSchedule.TryGetValue(waveId, out eliteCount)) eliteCount = 0;
+            if (factionId == "chaos") eliteCount = EndlessWaveCounts(waveId)[1];
+            else if (!GameData.EliteSchedule.TryGetValue(waveId, out eliteCount)) eliteCount = 0;
             var pool = new List<string>();
             if (factionId == "chaos") pool.AddRange(GameData.ChaosEliteTypes);
             else
@@ -2428,7 +2429,7 @@ namespace GeneGearSim.Canonical
 
         private void CompleteWave()
         {
-            var wave = GameData.Waves[WaveIndex];
+            var wave = CurrentWave();
             ClearedWave = (int)wave.Id;
             Energy += wave.Reward;
             if (!Endless && WaveIndex >= GameData.Waves.Length - 1)
@@ -2442,8 +2443,82 @@ namespace GeneGearSim.Canonical
             PrepRemaining = 13;
             PrepDuration = 13;
             GrantParts(GameData.PartsPerWave);
-            int target = Endless ? Rows : BoardRowsForWave(WaveIndex);
+            int target = Endless ? EndlessBoardRowsForWave(ClearedWave) : BoardRowsForWave(WaveIndex);
             if (target > Rows) ExpandBoardTo(target);
+        }
+
+        private WaveDef CurrentWave()
+        {
+            if (Endless) return BuildEndlessWave(WaveIndex + 1);
+            return GameData.Waves[Math.Min(WaveIndex, GameData.Waves.Length - 1)];
+        }
+
+        public static WaveDef BuildEndlessWave(int waveId)
+        {
+            int id = Math.Max(1, waveId);
+            int[] counts = EndlessWaveCounts(id);
+            int normal = counts[0];
+            string[] pattern = { "crawler", "crawler", "biter", "crawler", "biter", "gearhost" };
+            var entries = new WaveEntryDef[normal];
+            for (int i = 0; i < normal; i++)
+                entries[i] = new WaveEntryDef { Type = pattern[(i + id) % pattern.Length] };
+            if (id >= 4 && normal > 0)
+            {
+                int acid = Math.Min(normal, (int)JsRound(normal * 0.12));
+                for (int k = 0; k < acid; k++)
+                {
+                    int index = Math.Min(normal - 1, (int)Math.Floor((k + 0.5) * normal / acid));
+                    entries[index].Type = "acid_spitter";
+                }
+            }
+            return new WaveDef
+            {
+                Id = id, Name = "无尽回响 " + id, Sub = "三条协议的边界正在互相吞噬。",
+                Reward = 24 + Math.Min(180, id * 3), HpMul = EndlessHpMul(id), DmgMul = 1,
+                Entries = entries
+            };
+        }
+
+        private static void EndlessRawCounts(int id, out double normal, out double elite)
+        {
+            var e = GameData.Endless;
+            normal = Math.Max(1, JsRound(e.NormalBase * Math.Pow(e.NormalGrowth, id - 1)));
+            elite = id < (int)e.EliteStartWave ? 0
+                : Math.Max(1, JsRound(e.EliteBase * Math.Pow(e.EliteGrowth, id - (int)e.EliteStartWave)));
+        }
+
+        public static int[] EndlessWaveCounts(int waveId)
+        {
+            int id = Math.Max(1, waveId);
+            var e = GameData.Endless;
+            double normal, elite;
+            EndlessRawCounts(id, out normal, out elite);
+            if (normal + elite <= e.MaxEnemies) return new[] { (int)normal, (int)elite };
+            int probe = Math.Max(1, (int)e.EliteStartWave);
+            while (true)
+            {
+                EndlessRawCounts(probe, out normal, out elite);
+                if (normal + elite > e.MaxEnemies) break;
+                probe++;
+            }
+            int cappedNormal = (int)JsRound(e.MaxEnemies * normal / (normal + elite));
+            return new[] { cappedNormal, (int)e.MaxEnemies - cappedNormal };
+        }
+
+        public static int EndlessEliteCount(int waveId) { return EndlessWaveCounts(waveId)[1]; }
+
+        public static double EndlessHpMul(int waveId)
+        {
+            return Math.Pow(GameData.Endless.HpGrowth, Math.Max(1, waveId) - 1);
+        }
+
+        public static int EndlessBoardRowsForWave(int clearedWave)
+        {
+            var e = GameData.Endless;
+            int initial = (int)e.InitialRows;
+            if (clearedWave < 2 || (clearedWave & (clearedWave - 1)) != 0) return initial;
+            int exponent = (int)Math.Round(Math.Log(clearedWave, 2));
+            return Math.Min((int)e.MaxRows, initial + 2 * (exponent - 1));
         }
 
         public static int BoardRowsForWave(int waveIndex)

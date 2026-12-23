@@ -681,4 +681,48 @@ public sealed class CanonicalSimulationTests
         method.Invoke(s, new object[] { e2, 10.0 });
         Assert.AreEqual(985.0, e2.Hp, 1e-9);
     }
+
+    [Test]
+    public void EndlessWaveGenerationMatchesWebCountsAndAcidSubstitution()
+    {
+        var one = CanonicalSimulation.EndlessWaveCounts(1);
+        Assert.AreEqual(2, one[0]);
+        Assert.AreEqual(0, one[1]);
+        var twelve = CanonicalSimulation.EndlessWaveCounts(12);
+        Assert.AreEqual(6, twelve[0]);
+        Assert.AreEqual(2, twelve[1]);
+        var eighty = CanonicalSimulation.EndlessWaveCounts(80);
+        Assert.AreEqual(708, eighty[0]);
+        Assert.AreEqual(292, eighty[1]);
+        Assert.AreEqual(1.05, CanonicalSimulation.EndlessHpMul(2), 1e-9);
+        var wave12 = CanonicalSimulation.BuildEndlessWave(12);
+        Assert.AreEqual(6, wave12.Entries.Length);
+        Assert.AreEqual("acid_spitter", wave12.Entries[3].Type);
+        Assert.AreEqual(60.0, wave12.Reward, 1e-9);
+        var wave3 = CanonicalSimulation.BuildEndlessWave(3);
+        var queue = CanonicalSimulation.BuildSpawnQueue(wave3, 5, "chaos");
+        Assert.AreEqual(3, queue.Count);
+        Assert.AreEqual("blightlord", queue[1].Type);
+        Assert.IsTrue(queue[1].Elite);
+    }
+
+    [Test]
+    public void EndlessClearGrowsBoardAtPowerOfTwoWaves()
+    {
+        var s = new CanonicalSimulation("chaos", 63u);
+        s.Energy = 1000000;
+        Assert.AreEqual(5, s.Rows);
+        for (int i = 0; i < 12; i++)
+        {
+            Assert.IsTrue(s.StartWave());
+            s.SpawnQueue.Clear();
+            s.Enemies.Clear();
+            s.Update(0.05);
+            if (i == 3) Assert.AreEqual(7, s.Rows);
+            if (i == 7) Assert.AreEqual(9, s.Rows);
+        }
+        Assert.AreEqual(9, s.Rows);
+        Assert.AreEqual(12, s.ClearedWave);
+        Assert.AreEqual(System.Math.Pow(1.05, 11), s.WaveHpMul, 1e-9);
+    }
 }

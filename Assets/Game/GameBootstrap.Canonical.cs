@@ -126,7 +126,8 @@ public sealed partial class GameBootstrap
         Resource(new Rect(694, 8, 170, 48), "灰腐 GREY ROT", canon.PrionTotal.ToString(), "格", GglfUi.Danger);
         GUI.Label(new Rect(880, 10, 250, 20), "零件 " + canon.Warehouse.Count + "/" + canon.WarehouseCap + "    备战席 0/5", GglfUi.Label);
         string phase = canon.Phase == SimPhase.Prep ? "布防" : canon.Phase == SimPhase.Wave ? "交战" : "结算";
-        GUI.Label(new Rect(W - 330, 10, 140, 22), phase + "  " + canon.ActiveWaveId.ToString("00") + " / " + canon.TotalWaves.ToString("00"), Bold(GglfUi.Label));
+        GUI.Label(new Rect(W - 330, 10, 140, 22),
+            phase + "  " + canon.ActiveWaveId.ToString("00") + " / " + (canon.Endless ? "∞" : canon.TotalWaves.ToString("00")), Bold(GglfUi.Label));
         if (GUI.Button(new Rect(W - 200, 12, 40, 38), paused ? "▶" : "Ⅱ", GglfUi.Ghost)) paused = !paused;
         if (GUI.Button(new Rect(W - 154, 12, 48, 38), speed + "×", GglfUi.Ghost)) speed = speed >= 8 ? 1 : speed * 2;
         if (GUI.Button(new Rect(W - 100, 12, 40, 38), "?", GglfUi.Ghost)) showHelp = true;

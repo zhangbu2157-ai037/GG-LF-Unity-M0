@@ -49,12 +49,17 @@ still drives unconverted protocols; the Web-rule engine lives in
    caps each hit at 50% current HP; Singularity Activation grants
    space/scatter/high states in a 5x5 field for 30s; EMP Activation adds 3000
    shield and doubles E-scaling for 30s.
+- **Chaos endless flow**: procedural endless waves from the Web
+   `makeEndlessWave` rules (2/1.1 growth counts, elites from wave 3,
+   1.05^(id-1) HP multiplier, crawler/biter/gearhost pattern, 12% acid-spitter
+   substitution, 1000-enemy cap with frozen ratio), per-wave rewards and board
+   growth at power-of-two cleared waves (5→7→9→11→13→15), continuing past wave 10.
 - **Canonical in-game view for all four protocols**: title starts route to
    `CanonicalSimulation` via `GameBootstrap.Canonical.cs`; Chaos uses a 5x5
    board, tabbed 4-faction card library, diamond board, live resources,
    warehouse/mod buttons, corpse excision, inspector, pause/help/end and
    hotkeys.
-- Unity EditMode suite: 41 tests, all green (legacy + canonical).
+- Unity EditMode suite: 43 tests, all green (legacy + canonical).
 
 ## Not yet in canonical engine
 
@@ -68,12 +73,11 @@ still drives unconverted protocols; the Web-rule engine lives in
    projected phase/pull fields, temporal observer rewind and graveyard revival,
    curvature amp drain slider and ally energy discount, full stance-driven
    spatial attack envelopes.
-- Chaos endgame support: endless wave generation/board growth beyond wave 10,
-   exact escalation, original hidden/save progression; saves, sandbox, audio,
-   art and full UI parity.
+- Chaos original hidden/save progression and enemy birth-mod inheritance at
+   high endless waves; saves, sandbox, audio, art and full UI parity.
 
 ## Next order
 
 1. Complete Observer stances/EMP fields/chrono revival and curvature slider.
-2. Complete Chaos endless flow and the remaining Observer/Arkfall riders.
+2. Complete remaining Observer/Arkfall riders and enemy birth-mod inheritance.
 3. Move runner/save/sandbox screens to canonical, then audio, art and polish.

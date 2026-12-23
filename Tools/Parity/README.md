@@ -29,3 +29,21 @@ Native equivalent wins in 6815 ticks (guard difference 20). Run:
 ```
 $env:GG_LF_ROOT='D:\GG-LF'; node Tools\Parity\web_fill_win_probe.mjs
 ```
+
+## Normal-economy Web robot reference
+
+The Web checkout's own robot can produce a normal-economy win that does not
+use an energy override. Run from the Web checkout's `gg-robot` directory:
+
+```
+npm run play -- --factions=plant --personas=balanced --games=1 --seed=1000
+```
+
+Recorded result: `plant/balanced` won through wave 10, 100% core, 0 leaks,
+mean 2081.4s, using sprout/devourer/spore_reclaimer (no multi-shooter).
+A first native replay of its 975 action records is not equivalent: after using
+the recorded collect values and granting recorded mod inventory, the first
+shortfall at 41.84s was a wave-1 clear timing boundary (Web cleared at 41.5s,
+native still had the same 19 units and 1 kill but was still in wave 1), and a
+retry-until-available replay then diverged at 192.32s on a benchDeploy root
+check. It is therefore a Web reference only, not a native victory proof.

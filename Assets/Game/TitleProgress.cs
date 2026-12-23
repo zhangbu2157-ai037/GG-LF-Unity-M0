@@ -32,6 +32,12 @@ public static class TitleProgress
         return index >= 0 ? "0" + (index + 1) : "01";
     }
 
+    public static string LawnNumberFor(string slot)
+    {
+        int index = Array.IndexOf(Slots, slot);
+        return (index >= 0 ? index + 3 : 3).ToString("00");
+    }
+
     public static string NameFor(string slot)
     {
         string name = PlayerPrefs.GetString("gg_profile_name_" + slot, "");

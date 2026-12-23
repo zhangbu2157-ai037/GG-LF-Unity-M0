@@ -303,6 +303,9 @@ still drives unconverted protocols; the Web-rule engine lives in
    from the card definition, treats an old save with no charm fields as an
    unused chrono charm, and keeps current ImmuneReality. Added a save round-trip
    test for charm phase, heal timer and immune-reality state.
+- **Profile lawn identity**: the three profiles map to fixed lawn codes
+   03/04/05; the title hero label, story paragraph and save-box status now use
+   the selected profile's lawn number instead of hard-coded 03.
 - Unity EditMode suite: 83 tests, all green (legacy + canonical).
 - **Mote/HUD player build check**: rebuilt and ran the current native player at
    1920×1080 after the mote, expansion-shift and drift changes. Build reported

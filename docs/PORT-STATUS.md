@@ -57,9 +57,9 @@ with "Web parity".
    slots (slot1/2/3) with scoped saves, editable per-slot names and
    win/fail/best/wave counters (slot 1 preserves old keys) plus a procedural
    failure-corruption tint/crack overlay on the four title glyphs. Names are
-   trimmed, length-capped and collision-checked against other slots. Still
-   missing: variable lawn numbers and the exact Web SVG crack texture art /
-   corruption stage styling.
+   trimmed, length-capped and collision-checked against other slots; the three
+   profiles map to lawn codes 03/04/05. Still missing: the exact Web SVG crack
+   texture art / corruption stage styling.
 2. **Sandbox/codex**: Web's codex arena (`createSandbox`/`stepSandbox`) and its
    observation report/UI are not ported.
 3. **Movement / fields**: no step-corner path following or mid-walk rerouting;

@@ -333,7 +333,7 @@ public sealed partial class GameBootstrap : MonoBehaviour
         string editedName = GUI.TextField(new Rect(W - 194, 43, 156, 20), TitleProgress.NameFor(currentSlot), 16, nameStyle);
         if (editedName != TitleProgress.NameFor(currentSlot)) TitleProgress.SetNameFor(currentSlot, editedName);
         GUI.Label(new Rect(W - 196, 65, 160, 16),
-            "守备者 " + TitleProgress.SlotNumber(currentSlot) + " · "
+            TitleProgress.LawnNumberFor(currentSlot) + " 号草坪 · "
             + (CanonicalSaveSystem.HasSave(currentSlot) ? "已登记" : "未登记"), GglfUi.Small);
         for (int s = 0; s < TitleProgress.Slots.Length; s++)
         {
@@ -352,7 +352,9 @@ public sealed partial class GameBootstrap : MonoBehaviour
 
         // hero
         float hx = 48, hy = H * 0.17f;
-        GUI.Label(new Rect(hx, hy, 420, 20), "— 草坪碎片 · 第 03 号观测区", Colored(GglfUi.DimS, GglfUi.Plant));
+        GUI.Label(new Rect(hx, hy, 420, 20),
+            "— 草坪碎片 · 第 " + TitleProgress.LawnNumberFor(currentSlot) + " 号观测区",
+            Colored(GglfUi.DimS, GglfUi.Plant));
         GUI.Label(new Rect(hx, hy + 26, 460, 44), "基因齿轮", Sized(GglfUi.H2, 34));
         string[] titleChars = { "草", "坪", "碎", "片" };
         string[] titleSeats = { "plant", "human", "third", "chaos" };
@@ -369,7 +371,8 @@ public sealed partial class GameBootstrap : MonoBehaviour
         }
         GUI.Label(new Rect(hx, hy + 300, 460, 22), "GENEGEAR : LAWN FRAGMENTS", Colored(GglfUi.Label, GglfUi.Dim));
         GUI.Label(new Rect(hx, hy + 328, 470, 72),
-            "方舟坠毁后的第七个周期，灰腐从被改造的生态中苏醒。\n你是最后一批回到 03 号草坪的守备者，把基因与机械嵌进残存单位。\n替这颗星球守住最后一层播种权——但每一次改造，都会成为病毒的战利品。", GglfUi.DimS);
+            "方舟坠毁后的第七个周期，灰腐从被改造的生态中苏醒。\n你是最后一批回到 "
+            + TitleProgress.LawnNumberFor(currentSlot) + " 号草坪的守备者，把基因与机械嵌进残存单位。\n替这颗星球守住最后一层播种权——但每一次改造，都会成为病毒的战利品。", GglfUi.DimS);
         string[,] facts = { { "10", "波次" }, { "49→121", "菱形方阵格" }, { "10–16", "分钟" } };
         for (int i = 0; i < 3; i++)
         {

@@ -1203,6 +1203,9 @@ public sealed class CanonicalSimulationTests
             Assert.AreEqual("守夜人二号", TitleProgress.NameFor("slot2"));
             Assert.AreEqual("守备者 01", TitleProgress.NameFor("slot1"));
             Assert.AreEqual("02", TitleProgress.SlotNumber("slot2"));
+            Assert.AreEqual("03", TitleProgress.LawnNumberFor("slot1"));
+            Assert.AreEqual("04", TitleProgress.LawnNumberFor("slot2"));
+            Assert.AreEqual("05", TitleProgress.LawnNumberFor("slot3"));
         }
         finally
         {

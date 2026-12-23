@@ -1519,4 +1519,24 @@ public sealed class CanonicalSimulationTests
         for (int i = 0; i < 30; i++) s.Update(0.05);
         Assert.Less(e.ColF, 0.2);
     }
+
+    [Test]
+    public void WeakenEnemyTrimsHpOnceAndRefreshesTimerWithScore()
+    {
+        var s = HumanBoard();
+        var e = s.SpawnEnemyAt("crawler", 3, 4.0, 1000);
+        e.Speed = 0;
+        int beforeScore = s.Score;
+        Assert.IsTrue(s.WeakenEnemy(e));
+        Assert.AreEqual(850.0, e.Hp, 1e-9);
+        Assert.AreEqual(850.0, e.MaxHp, 1e-9);
+        Assert.AreEqual(6.0, e.WeakenTimer, 1e-9);
+        Assert.AreEqual("freq", e.WeakenedBy);
+        Assert.AreEqual(8, s.Score - beforeScore);
+        Assert.IsTrue(s.WeakenEnemy(e));
+        Assert.AreEqual(850.0, e.Hp, 1e-9);
+        Assert.AreEqual(16, s.Score - beforeScore);
+        var immune = s.SpawnEnemyAt("silencer", 3, 5.0, 1000);
+        Assert.IsFalse(s.WeakenEnemy(immune));
+    }
 }

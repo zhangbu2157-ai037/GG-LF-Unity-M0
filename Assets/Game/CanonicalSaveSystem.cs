@@ -67,6 +67,9 @@ public sealed class SaveEnemy
     public double rotTimer, psychicTimer, executeTimer, executeLock;
     public double jamTimer, forgeTimer, regen, rotOnDeath, vineAttackTimer;
     public double slowTimer, slowFactor, damageDebuffTimer, damageDebuff, stunTimer;
+    public double weakenTimer;
+    public bool weakenHpApplied;
+    public string weakenedBy;
     public double markTimer, markAmount, historyTimer;
     public List<SaveEnemyHistory> history = new List<SaveEnemyHistory>();
 }
@@ -157,6 +160,7 @@ public sealed class CanonicalSaveData
     public int statKills, statElites, statInherited, statModsInstalled, statPartsCollected;
     public int statLeaks, statPrionsCleared, statVinesPurged, statWavesCleared;
     public int statEnergyCollected;
+    public int statWeakened;
     public List<string> warehouse = new List<string>();
     public List<SaveCardSlot> cards = new List<SaveCardSlot>();
     public List<SaveWebCell> cells = new List<SaveWebCell>();
@@ -245,6 +249,7 @@ public static class CanonicalSaveSystem
             statLeaks = s.StatLeaks, statPrionsCleared = s.StatPrionsCleared,
             statVinesPurged = s.StatVinesPurged, statWavesCleared = s.StatWavesCleared
             , statEnergyCollected = s.StatEnergyCollected
+            , statWeakened = s.StatWeakened
         };
         d.warehouse.AddRange(s.Warehouse);
         d.spawnBatches.AddRange(s.SpawnBatches);
@@ -283,6 +288,7 @@ public static class CanonicalSaveSystem
                 slowTimer = e.SlowTimer, slowFactor = e.SlowFactor, damageDebuffTimer = e.DamageDebuffTimer,
                 damageDebuff = e.DamageDebuff, stunTimer = e.StunTimer, markTimer = e.MarkTimer,
                 markAmount = e.MarkAmount, historyTimer = e.HistoryTimer
+                , weakenTimer = e.WeakenTimer, weakenHpApplied = e.WeakenHpApplied, weakenedBy = e.WeakenedBy
             };
             se.inherited.AddRange(e.Inherited);
             se.forgedMods.AddRange(e.ForgedMods);
@@ -394,6 +400,7 @@ public static class CanonicalSaveSystem
         s.StatLeaks = d.statLeaks; s.StatPrionsCleared = d.statPrionsCleared;
         s.StatVinesPurged = d.statVinesPurged; s.StatWavesCleared = d.statWavesCleared;
         s.StatEnergyCollected = d.statEnergyCollected;
+        s.StatWeakened = d.statWeakened;
         s.Motes.Clear();
         if (d.motes != null)
             foreach (var m in d.motes)
@@ -454,7 +461,8 @@ public static class CanonicalSaveSystem
                     SlowTimer = x.slowTimer, SlowFactor = x.slowFactor,
                     DamageDebuffTimer = x.damageDebuffTimer, DamageDebuff = x.damageDebuff,
                     StunTimer = x.stunTimer, MarkTimer = x.markTimer, MarkAmount = x.markAmount,
-                    HistoryTimer = x.historyTimer
+                    HistoryTimer = x.historyTimer, WeakenTimer = x.weakenTimer,
+                    WeakenHpApplied = x.weakenHpApplied, WeakenedBy = x.weakenedBy
                 };
                 if (x.inherited != null) e.Inherited.AddRange(x.inherited);
                 if (x.forgedMods != null) e.ForgedMods.AddRange(x.forgedMods);

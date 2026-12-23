@@ -266,7 +266,12 @@ still drives unconverted protocols; the Web-rule engine lives in
    it expires with the phase timer. Immune-reality units no longer block
    enemies, are skipped by acid/psychic/execute targeting and can't be eaten;
    the picker uses the existing phase check for damage. Fields save/restore.
-- Unity EditMode suite: 81 tests, all green (legacy + canonical).
+- **WeakenEnemy parity**: added Web's public weaken operation — first call trims
+   current/max HP by 15% (rounded, min 1), refreshes a 6s weaken timer and
+   `weakenedBy`, rejects control-immune enemies, and increments
+   `StatWeakened` / score ×8. While weakened enemy melee/ranged damage is ×0.7,
+   forge/execute/suppression are skipped. Weaken fields are saved/restored.
+- Unity EditMode suite: 82 tests, all green (legacy + canonical).
 - **Mote/HUD player build check**: rebuilt and ran the current native player at
    1920×1080 after the mote, expansion-shift and drift changes. Build reported
    0 errors; the captured game frame showed the glowing ✦ energy mote on the

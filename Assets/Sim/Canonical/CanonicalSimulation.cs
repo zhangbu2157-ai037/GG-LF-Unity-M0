@@ -92,6 +92,9 @@ namespace GeneGearSim.Canonical
         public double VineAttackTimer;
         public double SlowTimer, SlowFactor;
         public double DamageDebuffTimer, DamageDebuff;
+        public double WeakenTimer;
+        public bool WeakenHpApplied;
+        public string WeakenedBy;
         public double StunTimer;
         public double MarkTimer, MarkAmount;
         public double HistoryTimer;
@@ -287,6 +290,7 @@ namespace GeneGearSim.Canonical
         public int StatKills, StatElites, StatInherited, StatModsInstalled, StatPartsCollected;
         public int StatLeaks, StatPrionsCleared, StatVinesPurged, StatWavesCleared;
         public int StatEnergyCollected;
+        public int StatWeakened;
 
         public int Score
         {
@@ -295,7 +299,7 @@ namespace GeneGearSim.Canonical
                 double score = StatKills * 12 + StatElites * 60 + StatInherited * 35
                     + StatModsInstalled * 40 + StatPartsCollected * 8 + Core * 3
                     + StatPrionsCleared * 6 + StatVinesPurged * 10 - StatLeaks * 20
-                    + StatEnergyCollected * 0.35
+                    + StatEnergyCollected * 0.35 + StatWeakened * 8
                     + (Endless ? StatWavesCleared * 90 : 0);
                 return Math.Max(0, (int)Math.Round(score));
             }
@@ -1067,7 +1071,7 @@ namespace GeneGearSim.Canonical
             if (!FactionHas("human")) return;
             foreach (var e in Enemies)
             {
-                if (!e.Alive || e.Def.SuppressRadius <= 0) continue;
+                if (!e.Alive || e.Def.SuppressRadius <= 0 || e.WeakenTimer > 0) continue;
                 double radius = e.Def.SuppressRadius;
                 foreach (var u in Units)
                 {
@@ -1449,6 +1453,21 @@ namespace GeneGearSim.Canonical
             }
             LastError = "能量孢已经消散";
             return false;
+        }
+
+        public bool WeakenEnemy(CanonicalEnemy enemy, string source = "freq")
+        {
+            if (enemy == null || !enemy.Alive || enemy.Def.ControlImmune) return false;
+            if (!enemy.WeakenHpApplied)
+            {
+                enemy.WeakenHpApplied = true;
+                enemy.Hp = Math.Max(1, Math.Round(enemy.Hp * 0.85));
+                enemy.MaxHp = Math.Max(1, Math.Round(enemy.MaxHp * 0.85));
+            }
+            enemy.WeakenTimer = Math.Max(enemy.WeakenTimer, 6);
+            enemy.WeakenedBy = source;
+            StatWeakened++;
+            return true;
         }
 
         private void UpdatePrions(double step)
@@ -2413,6 +2432,7 @@ namespace GeneGearSim.Canonical
             if (e.AttackCooldown <= 0)
             {
                 double damage = e.Damage * Math.Max(0, 1 - Math.Max(0, Math.Min(0.9, e.DamageDebuff)));
+                if (e.WeakenTimer > 0) damage *= 0.7;
                 if (e.Def.Siege > 0 && blocker.MaxHp >= 350) damage *= e.Def.Siege;
                 if (HasMod(blocker, "photoskin")) damage *= 1.35;
                 DamageUnit(blocker, damage);
@@ -2679,7 +2699,7 @@ namespace GeneGearSim.Canonical
                 UpdateEnemyPassives(e, step);
                 if (!e.Alive) continue;
                 if (e.StunTimer > 0) { e.StunTimer = Math.Max(0, e.StunTimer - step); e.DriftRow = 0; continue; }
-                if (e.Def.ForgeInterval > 0) UpdateModForger(e, step);
+                if (e.Def.ForgeInterval > 0 && e.WeakenTimer <= 0) UpdateModForger(e, step);
                 if (e.EatLeft >= 0)
                 {
                     e.DriftRow = 0;
@@ -2731,7 +2751,9 @@ namespace GeneGearSim.Canonical
                         {
                             e.AttackCooldown = e.Def.RangedInterval > 0 ? e.Def.RangedInterval : e.Interval;
                             double ratio = e.Def.Dmg > 0 ? e.Def.RangedDmg / e.Def.Dmg : 1;
-                            DamageUnit(rangedTarget, e.Damage * ratio);
+                            double rangedDamage = e.Damage * ratio;
+                            if (e.WeakenTimer > 0) rangedDamage *= 0.7;
+                            DamageUnit(rangedTarget, rangedDamage);
                             AcidCells.Add(new AcidCell
                             {
                                 Row = rangedTarget.Row, Col = rangedTarget.Col, ExpiresAt = Time + (e.Def.AcidTime > 0 ? e.Def.AcidTime : 3),
@@ -2828,6 +2850,7 @@ namespace GeneGearSim.Canonical
                 e.DamageDebuffTimer = Math.Max(0, e.DamageDebuffTimer - step);
                 if (e.DamageDebuffTimer <= 0) e.DamageDebuff = 0;
             }
+            if (e.WeakenTimer > 0) e.WeakenTimer = Math.Max(0, e.WeakenTimer - step);
             if (e.MarkTimer > 0) e.MarkTimer = Math.Max(0, e.MarkTimer - step);
             if (e.Regen > 0 && e.Hp < e.MaxHp)
                 e.Hp = Math.Min(e.MaxHp, e.Hp + e.Regen * step);
@@ -2865,7 +2888,7 @@ namespace GeneGearSim.Canonical
                     }
                 }
             }
-            if (def.ExecuteInterval > 0)
+            if (def.ExecuteInterval > 0 && e.WeakenTimer <= 0)
             {
                 if (e.ExecuteLock > 0)
                 {

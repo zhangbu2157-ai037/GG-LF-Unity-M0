@@ -1894,7 +1894,7 @@ namespace GeneGearSim.Canonical
                     || u.Ability == "ark_infantry" || u.Ability == "ark_sniper"
                     || u.Ability == "obs_phase")
                 {
-                    u.Cooldown -= step;
+                    u.Cooldown = Math.Max(0, u.Cooldown - step);
                     if (u.Cooldown > 0) continue;
                     CanonicalEnemy best = FindForwardTarget(u, u.Row, u.Range);
                     if (best == null) continue;
@@ -1929,13 +1929,13 @@ namespace GeneGearSim.Canonical
                 }
                 else if (u.Ability == "sym_multi")
                 {
-                    u.Cooldown -= step;
+                    u.Cooldown = Math.Max(0, u.Cooldown - step);
                     if (u.Cooldown > 0) continue;
                     if (QueueMultiVolley(u, cell)) u.Cooldown = AttackDelay(u);
                 }
                 else if (u.Ability == "sym_trap")
                 {
-                    u.Cooldown -= step;
+                    u.Cooldown = Math.Max(0, u.Cooldown - step);
                     if (u.Cooldown > 0) continue;
                     CanonicalEnemy best = null;
                     double bestDist = double.MaxValue;
@@ -1966,7 +1966,7 @@ namespace GeneGearSim.Canonical
                 }
                 else if (u.Ability == "ark_rad")
                 {
-                    u.Cooldown -= step;
+                    u.Cooldown = Math.Max(0, u.Cooldown - step);
                     if (u.Cooldown > 0) continue;
                     CanonicalEnemy target = null;
                     double bestDistance = double.MaxValue;
@@ -1996,7 +1996,7 @@ namespace GeneGearSim.Canonical
                 }
                 else if (u.Ability == "ark_shieldman")
                 {
-                    u.Cooldown -= step;
+                    u.Cooldown = Math.Max(0, u.Cooldown - step);
                     if (u.Cooldown > 0) continue;
                     bool granted = false;
                     double perHit = u.Damage;
@@ -2019,7 +2019,7 @@ namespace GeneGearSim.Canonical
                 }
                 else if (u.Ability == "ark_arc")
                 {
-                    u.Cooldown -= step;
+                    u.Cooldown = Math.Max(0, u.Cooldown - step);
                     if (u.Cooldown > 0) continue;
                     int halfRows = Math.Max(0, ((int)u.Def.ArcRows - 1) / 2);
                     CanonicalEnemy first = null;
@@ -2062,7 +2062,7 @@ namespace GeneGearSim.Canonical
                 }
                 else if (u.Ability == "obs_ranger")
                 {
-                    u.Cooldown -= step;
+                    u.Cooldown = Math.Max(0, u.Cooldown - step);
                     if (u.Cooldown > 0) continue;
                     var targets = ObsTargets(u, u.ObsSpace, 0, true);
                     if (targets.Count == 0) { u.Cooldown = 0.2; continue; }
@@ -2086,7 +2086,7 @@ namespace GeneGearSim.Canonical
                 }
                 else if (u.Ability == "obs_freq")
                 {
-                    u.Cooldown -= step;
+                    u.Cooldown = Math.Max(0, u.Cooldown - step);
                     if (u.Cooldown > 0) continue;
                     var targets = ObsTargets(u, false, u.ObsSpace ? 1 : 0, u.ObsScatter);
                     if (targets.Count == 0) { u.Cooldown = 0.2; continue; }
@@ -2109,7 +2109,7 @@ namespace GeneGearSim.Canonical
                 }
                 else if (u.Ability == "obs_chrono")
                 {
-                    u.Cooldown -= step;
+                    u.Cooldown = Math.Max(0, u.Cooldown - step);
                     if (u.Cooldown > 0) continue;
                     var targets = ObsTargets(u, false, u.ObsSpace ? 1 : 0, true);
                     if (targets.Count == 0)
@@ -2135,7 +2135,7 @@ namespace GeneGearSim.Canonical
                 else if (u.Ability == "obs_space")
                 {
                     var victims = ObsSpaceVictims(u);
-                    u.Cooldown -= step;
+                    u.Cooldown = Math.Max(0, u.Cooldown - step);
                     if (u.Cooldown <= 0 && victims.Count > 0)
                     {
                         EmitSound("chrono");

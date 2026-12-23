@@ -442,7 +442,12 @@ still drives unconverted protocols; the Web-rule engine lives in
    real corner-path move, loads it, verifies path points and remaining duration,
    then steps the loaded sim and confirms the unit still arrives at its
    destination cell (3,2) with MoveDuration reset to zero.
-- Unity EditMode suite: 98 tests, all green (legacy + canonical).
+- **Non-negative unit cooldowns**: matched Web's global clamp
+   (`unit.cd = Math.max(0, unit.cd - step)`) at all ten canonical unit cooldown
+   decrement sites. Idle units now store cd=0 instead of accumulating negative
+   values (readiness behavior was already equivalent). Added an idle-cooldown
+   clamp test. This also makes the t=41.8s cooldown snapshot closer to Web.
+- Unity EditMode suite: 99 tests, all green (legacy + canonical).
 - **Latest player launch sanity**: rebuilt the native player with the
    mixed-tech instability, blocked-time hunger, immune-reality, rewind-charm
    and per-source shield changes (0 compile errors). The player stayed alive on

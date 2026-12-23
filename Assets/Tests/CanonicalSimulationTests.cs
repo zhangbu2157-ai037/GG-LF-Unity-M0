@@ -1894,4 +1894,15 @@ public sealed class CanonicalSimulationTests
         }
         finally { CanonicalSaveSystem.Clear(slot); }
     }
+
+    [Test]
+    public void IdleUnitAttackCooldownClampsAtZero()
+    {
+        var s = HumanBoard();
+        Assert.IsTrue(s.TryDeploy("ark_oil", 2, 2));
+        Assert.IsTrue(s.TryDeploy("ark_infantry", 3, 0));
+        var u = s.UnitAtCell(3, 0);
+        for (int i = 0; i < 20; i++) s.Update(0.05);
+        Assert.AreEqual(0.0, u.Cooldown, 1e-9);
+    }
 }

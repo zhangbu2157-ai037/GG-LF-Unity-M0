@@ -11,6 +11,7 @@ public sealed class GameBootstrap : MonoBehaviour
     private Simulation sim;
     private ProtocolMode mode = ProtocolMode.Symbiosis;
     private CardId selected = CardId.Sprout;
+    private bool cardArmed = true;
     private int selectedMod = -1;
     private bool recallMode;
     private float acc;
@@ -20,6 +21,7 @@ public sealed class GameBootstrap : MonoBehaviour
     private readonly System.Collections.Generic.List<string> feed = new System.Collections.Generic.List<string>();
     private int unlockedWave = 1;
     private readonly Dictionary<string, Texture2D> iconCache = new Dictionary<string, Texture2D>();
+    private const float UiWidth = 1920f, UiHeight = 1080f;
 
     private static readonly Dictionary<CardId, string> Names = new Dictionary<CardId, string>
     {
@@ -77,7 +79,8 @@ public sealed class GameBootstrap : MonoBehaviour
         sim = new Simulation((uint)(12345 + System.Environment.TickCount % 100000), m);
         foreach (CardId c in System.Enum.GetValues(typeof(CardId)))
             if (Simulation.CardInMode(m, c) && c != CardId.PurgeSpore) { selected = c; break; }
-        selectedMod = -1; recallMode = false; acc = 0f;
+        selectedMod = -1; recallMode = false; cardArmed = true; acc = 0f;
+        inspected = null; feed.Clear(); paused = false; showHelp = false; speed = 1;
     }
 
     private GameObject modelRoot;
@@ -161,13 +164,82 @@ public sealed class GameBootstrap : MonoBehaviour
     private void OnGUI()
     {
         GglfUi.Ensure();
-        if (onTitle) DrawTitle(); else DrawGame();
+        // The original page is a responsive 1920x1080 composition. Scale the
+        // whole IMGUI layout (including hit testing) to the current window.
+        float uiScale = Mathf.Min(Screen.width / UiWidth, Screen.height / UiHeight);
+        float uiOffsetX = (Screen.width - UiWidth * uiScale) * 0.5f;
+        float uiOffsetY = (Screen.height - UiHeight * uiScale) * 0.5f;
+        Matrix4x4 previousMatrix = GUI.matrix;
+        GUI.matrix = Matrix4x4.TRS(new Vector3(uiOffsetX, uiOffsetY, 0f), Quaternion.identity, new Vector3(uiScale, uiScale, 1f));
+        HandleShortcuts();
+        if (onTitle)
+        {
+            bool wasEnabled = GUI.enabled;
+            if (showHelp) GUI.enabled = false;
+            DrawTitle();
+            GUI.enabled = wasEnabled;
+        }
+        else DrawGame();
         if (showHelp) DrawHelp();
+        GUI.matrix = previousMatrix;
+    }
+
+    private void HandleShortcuts()
+    {
+        var e = Event.current;
+        if (e == null) return;
+        if (e.type == EventType.KeyDown)
+        {
+            if (e.keyCode == KeyCode.Escape)
+            {
+                if (showHelp) { showHelp = false; e.Use(); return; }
+                if (onTitle) return;
+                if (paused) { paused = false; e.Use(); return; }
+                if (sim.Phase == Phase.Playing) { paused = true; e.Use(); }
+                return;
+            }
+            if (onTitle || showHelp) return;
+            if (e.keyCode == KeyCode.Space)
+            {
+                if (sim.Phase == Phase.Playing) { paused = !paused; e.Use(); }
+                return;
+            }
+            if (e.keyCode == KeyCode.F)
+            {
+                if (!paused && sim.Phase == Phase.Playing) { speed = speed >= 8 ? 1 : speed * 2; e.Use(); }
+                return;
+            }
+            if (paused || sim.Phase != Phase.Playing) return;
+            int slot = -1;
+            if (e.keyCode >= KeyCode.Alpha1 && e.keyCode <= KeyCode.Alpha6) slot = e.keyCode - KeyCode.Alpha1;
+            else if (e.keyCode >= KeyCode.Keypad1 && e.keyCode <= KeyCode.Keypad6) slot = e.keyCode - KeyCode.Keypad1;
+            if (slot >= 0)
+            {
+                int n = 0;
+                foreach (CardId c in System.Enum.GetValues(typeof(CardId)))
+                {
+                    if (!Simulation.CardInMode(mode, c)) continue;
+                    if (n == slot)
+                    {
+                        selected = c; selectedMod = -1; recallMode = false; cardArmed = true;
+                        e.Use(); break;
+                    }
+                    n++;
+                }
+            }
+            return;
+        }
+        if (e.type == EventType.MouseDown && e.button == 1
+            && !onTitle && !paused && !showHelp && sim.Phase == Phase.Playing)
+        {
+            selectedMod = -1; recallMode = false; cardArmed = false;
+            e.Use();
+        }
     }
 
     private void DrawTitle()
     {
-        float W = Screen.width, H = Screen.height;
+        float W = UiWidth, H = UiHeight;
         GglfUi.Fill(new Rect(0, 0, W, H), GglfUi.Bg);
         // header
         GglfUi.Box(new Rect(28, 22, 44, 44), GglfUi.Panel, GglfUi.Plant);
@@ -187,29 +259,31 @@ public sealed class GameBootstrap : MonoBehaviour
         float hx = 48, hy = H * 0.17f;
         GUI.Label(new Rect(hx, hy, 420, 20), "— 草坪碎片 · 第 03 号观测区", Colored(GglfUi.DimS, GglfUi.Plant));
         GUI.Label(new Rect(hx, hy + 26, 460, 44), "基因齿轮", Sized(GglfUi.H2, 34));
-        GUI.Label(new Rect(hx, hy + 72, 480, 150), "草坪\n碎片", Sized(GglfUi.H1, 84));
-        GUI.Label(new Rect(hx, hy + 232, 460, 22), "GENEGEAR : LAWN FRAGMENTS", Colored(GglfUi.Label, GglfUi.Dim));
-        GUI.Label(new Rect(hx, hy + 262, 470, 72),
+        GUI.Label(new Rect(hx, hy + 68, 480, 220), "草坪\n碎片", Sized(GglfUi.H1, 84));
+        GUI.Label(new Rect(hx, hy + 300, 460, 22), "GENEGEAR : LAWN FRAGMENTS", Colored(GglfUi.Label, GglfUi.Dim));
+        GUI.Label(new Rect(hx, hy + 328, 470, 72),
             "方舟坠毁后的第七个周期，灰腐从被改造的生态中苏醒。\n你是最后一批回到 03 号草坪的守备者，把基因与机械嵌进残存单位。\n替这颗星球守住最后一层播种权——但每一次改造，都会成为病毒的战利品。", GglfUi.DimS);
         string[,] facts = { { "10", "波次" }, { "49→121", "菱形方阵格" }, { "10–16", "分钟" } };
         for (int i = 0; i < 3; i++)
         {
-            var r = new Rect(hx + i * 150, hy + 344, 138, 58);
+            var r = new Rect(hx + i * 150, hy + 388, 138, 58);
             GglfUi.Box(r, GglfUi.Panel, GglfUi.Line);
             GUI.Label(new Rect(r.x + 12, r.y + 6, 120, 28), facts[i, 0], Sized(GglfUi.H2, 22));
             GUI.Label(new Rect(r.x + 12, r.y + 36, 120, 18), facts[i, 1], GglfUi.Small);
         }
-        var startRect = new Rect(hx, hy + 420, 250, 50);
+        var startRect = new Rect(hx, hy + 452, 250, 50);
         GglfUi.Fill(startRect, GglfUi.FactionColor(titleMode));
         if (GUI.Button(startRect, "以" + FactionNames[titleMode] + "开始  →", GglfUi.Primary))
         { onTitle = false; paused = false; NewGame((ProtocolMode)titleMode); feed.Clear(); feed.Add("选择下方一张卡，再点击草坪空格部署单位。"); }
-        if (GUI.Button(new Rect(hx + 266, hy + 420, 130, 50), "玩法简报", GglfUi.Ghost)) showHelp = true;
-        GUI.Label(new Rect(hx, hy + 482, 460, 18), "鼠标/触控    零依赖 Canvas    独立分支 · feature/lawn-fragments", GglfUi.Small);
+        var helpRect = new Rect(hx + 266, hy + 452, 130, 50);
+        GglfUi.Box(helpRect, GglfUi.Panel, GglfUi.Line);
+        if (GUI.Button(helpRect, "玩法简报", GglfUi.Ghost)) showHelp = true;
+        GUI.Label(new Rect(hx, hy + 515, 460, 18), "鼠标/触控    零依赖 Canvas    独立分支 · feature/lawn-fragments", GglfUi.Small);
 
         // faction cards
         float fx = W * 0.52f, fw = W - fx - 40;
         GUI.Label(new Rect(fx, hy + 26, 300, 24), "选择起点", GglfUi.H2);
-        GUI.Label(new Rect(fx + 110, hy + 32, 260, 18), "CHOOSE A STARTING POINT", GglfUi.Small);
+        GUI.Label(new Rect(fx + 160, hy + 32, 260, 18), "CHOOSE A STARTING POINT", GglfUi.Small);
         float cw = (fw - 12) / 2, ch = 168;
         for (int i = 0; i < 4; i++)
         {
@@ -243,9 +317,17 @@ public sealed class GameBootstrap : MonoBehaviour
     private static GUIStyle Sized(GUIStyle s, int size) { var n = new GUIStyle(s); n.fontSize = size; return n; }
     private static GUIStyle Colored(GUIStyle s, Color c) { var n = new GUIStyle(s); n.normal.textColor = c; return n; }
 
+    // A drawn overlay does not stop IMGUI controls underneath it. Main-screen
+    // buttons route through this guard so pause/help/end are real input blockers.
+    private bool GameButton(Rect rect, string text, GUIStyle style)
+    {
+        if (paused || showHelp || sim.Phase != Phase.Playing) return false;
+        return GUI.Button(rect, text, style);
+    }
+
     private void DrawGame()
     {
-        float W = Screen.width, H = Screen.height;
+        float W = UiWidth, H = UiHeight;
         var bg = Icon("Art/Background/canyon_wetland");
         if (bg != null) GUI.DrawTexture(new Rect(0, 0, W, H), bg, ScaleMode.StretchToFill);
         else GglfUi.Fill(new Rect(0, 0, W, H), GglfUi.Bg);
@@ -263,16 +345,16 @@ public sealed class GameBootstrap : MonoBehaviour
         Resource(new Rect(694, 8, 170, 48), "灰腐 GREY ROT", grey.ToString(), "格", GglfUi.Danger);
         GUI.Label(new Rect(880, 10, 220, 20), "零件 " + sim.Parts + "   E " + sim.ELevel + "   备战席 " + sim.Bench.Count + " / 5", GglfUi.Label);
         GUI.Label(new Rect(W - 330, 10, 120, 22), (sim.Phase == Phase.Playing ? "交战" : "结算") + "  " + sim.Wave.ToString("00") + " / " + sim.TotalWaves.ToString("00"), Bold(GglfUi.Label));
-        if (GUI.Button(new Rect(W - 200, 12, 40, 38), paused ? "▶" : "Ⅱ", GglfUi.Ghost)) paused = !paused;
-        if (GUI.Button(new Rect(W - 154, 12, 48, 38), speed + "×", GglfUi.Ghost)) speed = speed >= 8 ? 1 : speed * 2;
-        if (GUI.Button(new Rect(W - 100, 12, 40, 38), "?", GglfUi.Ghost)) showHelp = true;
-        if (GUI.Button(new Rect(W - 54, 12, 40, 38), "⌂", GglfUi.Ghost)) { onTitle = true; paused = false; }
+        if (GameButton(new Rect(W - 200, 12, 40, 38), paused ? "▶" : "Ⅱ", GglfUi.Ghost)) paused = !paused;
+        if (GameButton(new Rect(W - 154, 12, 48, 38), speed + "×", GglfUi.Ghost)) speed = speed >= 8 ? 1 : speed * 2;
+        if (GameButton(new Rect(W - 100, 12, 40, 38), "?", GglfUi.Ghost)) showHelp = true;
+        if (GameButton(new Rect(W - 54, 12, 40, 38), "⌂", GglfUi.Ghost)) { onTitle = true; paused = false; }
 
         DrawBoard(W, H);
         DrawRightRail(W, H);
         DrawBenchAndCoach(W, H);
         if (inspected != null && inspected.Alive) DrawInspector(W, H);
-        if (paused) DrawPause(W, H);
+        if (paused && !showHelp) DrawPause(W, H);
         if (sim.Phase != Phase.Playing) DrawEnd(W, H);
     }
 
@@ -316,14 +398,15 @@ public sealed class GameBootstrap : MonoBehaviour
                 }
                 var prev = GUI.color;
                 GUI.color = new Color(1f, 1f, 1f, u != null ? 0.8f : 0.22f);
-                bool clicked = GUI.Button(rect, label);
+                bool clicked = GameButton(rect, label, GglfUi.Cell);
                 GUI.color = prev;
                 if (clicked)
                 {
                     if (u != null) inspected = u;
                     if (recallMode) sim.Apply(Command.Recall(sim.Tick, c, r));
                     else if (selectedMod >= 0) sim.Apply(Command.Equip(sim.Tick, selectedMod, c, r));
-                    else if (sim.Apply(Command.Deploy(sim.Tick, selected, c, r))) feed.Add("部署 " + Names[selected] + " @ " + (c + 1) + "," + (r + 1));
+                    else if (cardArmed && sim.Apply(Command.Deploy(sim.Tick, selected, c, r)))
+                        feed.Add("部署 " + Names[selected] + " @ " + (c + 1) + "," + (r + 1));
                 }
             }
         foreach (var e in sim.Enemies)
@@ -352,7 +435,7 @@ public sealed class GameBootstrap : MonoBehaviour
         {
             if (!Simulation.CardInMode(mode, c)) continue;
             var rect = new Rect(rx + 10, y, rw - 20, 44);
-            bool sel = selected == c && selectedMod < 0 && !recallMode;
+            bool sel = cardArmed && selected == c && selectedMod < 0 && !recallMode;
             GglfUi.Box(rect, sel ? GglfUi.Panel2 : GglfUi.Panel, sel ? GglfUi.FactionColor((int)mode) : GglfUi.Line);
             var icon = Icon(ArtMap.IconPath(c));
             if (icon != null) GUI.DrawTexture(new Rect(rect.x + 5, rect.y + 6, 32, 32), icon);
@@ -360,7 +443,7 @@ public sealed class GameBootstrap : MonoBehaviour
             string cd = sim.CardCooldown[c] > 0 ? "冷却 " + sim.CardCooldown[c].ToString("0") + "s" : "就绪";
             GUI.Label(new Rect(rect.x + 44, rect.y + 24, 130, 16), cd, GglfUi.Small);
             GUI.Label(new Rect(rect.xMax - 62, rect.y + 10, 52, 22), Simulation.Cost(c).ToString("0"), Colored(Bold(GglfUi.Label), GglfUi.Plant));
-            if (GUI.Button(rect, "", GUIStyle.none)) { selected = c; selectedMod = -1; recallMode = false; }
+            if (GameButton(rect, "", GUIStyle.none)) { selected = c; selectedMod = -1; recallMode = false; cardArmed = true; }
             y += 50;
             if (y > H - 190) break;
         }
@@ -371,12 +454,12 @@ public sealed class GameBootstrap : MonoBehaviour
             var rect = new Rect(rx + 10 + (i % 2) * ((rw - 26) / 2 + 6), H - 154 + (i / 2) * 42, (rw - 26) / 2, 36);
             GglfUi.Box(rect, selectedMod == i ? GglfUi.Panel2 : GglfUi.Panel, selectedMod == i ? GglfUi.Chaos : GglfUi.Line);
             GUI.Label(rect, mods[i], Center(GglfUi.Small, GglfUi.Text));
-            if (GUI.Button(rect, "", GUIStyle.none)) { selectedMod = i; recallMode = false; }
+            if (GameButton(rect, "", GUIStyle.none)) { selectedMod = i; recallMode = false; cardArmed = false; }
         }
         var recall = new Rect(rx + 10, H - 64, rw - 20, 38);
         GglfUi.Box(recall, recallMode ? GglfUi.Panel2 : GglfUi.Panel, recallMode ? GglfUi.Human : GglfUi.Line);
         GUI.Label(recall, "回收重部署（备战席）", Center(GglfUi.Label, GglfUi.Text));
-        if (GUI.Button(recall, "", GUIStyle.none)) { recallMode = true; selectedMod = -1; }
+        if (GameButton(recall, "", GUIStyle.none)) { recallMode = true; selectedMod = -1; cardArmed = false; }
     }
 
     private void DrawBenchAndCoach(float W, float H)
@@ -408,7 +491,7 @@ public sealed class GameBootstrap : MonoBehaviour
         var r = new Rect(14, 76, 250, 190);
         GglfUi.Box(r, new Color(0.05f, 0.07f, 0.08f, 0.95f), GglfUi.FactionColor((int)mode));
         GUI.Label(new Rect(r.x + 12, r.y + 10, 180, 22), Names[inspected.Card], GglfUi.H2);
-        if (GUI.Button(new Rect(r.xMax - 36, r.y + 8, 26, 26), "×", GglfUi.Ghost)) { inspected = null; return; }
+        if (GameButton(new Rect(r.xMax - 36, r.y + 8, 26, 26), "×", GglfUi.Ghost)) { inspected = null; return; }
         GUI.Label(new Rect(r.x + 12, r.y + 42, r.width - 24, 130),
             "生命 " + inspected.Hp.ToString("0") + " / " + inspected.MaxHp.ToString("0") +
             "\n护盾 " + inspected.Shield.ToString("0") +
@@ -447,7 +530,7 @@ public sealed class GameBootstrap : MonoBehaviour
 
     private void DrawHelp()
     {
-        float W = Screen.width, H = Screen.height;
+        float W = UiWidth, H = UiHeight;
         GglfUi.Fill(new Rect(0, 0, W, H), new Color(0, 0, 0, 0.72f));
         var r = new Rect(W * 0.08f, H * 0.07f, W * 0.84f, H * 0.86f);
         GglfUi.Box(r, GglfUi.Panel, GglfUi.Line);

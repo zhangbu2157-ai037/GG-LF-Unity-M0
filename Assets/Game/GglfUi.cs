@@ -19,7 +19,7 @@ public static class GglfUi
     public static Color FactionColor(int i){ return i==0?Plant:i==1?Human:i==2?Third:Chaos; }
 
     private static Texture2D white;
-    private static GUIStyle panel, panel2, label, dim, small, h1, h2, btn, btnPrimary, btnGhost, card, cardSel, chip;
+    private static GUIStyle panel, panel2, label, dim, small, h1, h2, btn, btnPrimary, btnGhost, card, cardSel, chip, cell;
     private static bool ready;
     private static Texture2D White(){ if(white==null){ white=new Texture2D(1,1); white.SetPixel(0,0,Color.white); white.Apply(); } return white; }
     public static void Fill(Rect r, Color c){ var p=GUI.color; GUI.color=c; GUI.DrawTexture(r,White()); GUI.color=p; }
@@ -36,7 +36,10 @@ public static class GglfUi
     private static GUIStyle Btn(int size, Color fg, Color bg){
         var s=new GUIStyle(GUI.skin.button); s.fontSize=size; s.fontStyle=FontStyle.Bold;
         s.normal.textColor=fg; s.hover.textColor=fg; s.active.textColor=fg;
-        s.normal.background=White(); s.hover.background=White(); s.active.background=White();
+        // Callers paint the themed fill/border with Box/Fill first. A white
+        // built-in button background here would cover that fill and the label.
+        s.normal.background=null; s.hover.background=null; s.active.background=null; s.focused.background=null;
+        s.hover.textColor=fg; s.active.textColor=fg;
         s.border=new RectOffset(0,0,0,0); return s;
     }
     public static void Ensure(){
@@ -46,6 +49,8 @@ public static class GglfUi
         h1=Make(64,Text,FontStyle.Bold); h2=Make(24,Text,FontStyle.Bold);
         btn=Btn(14,Text,Panel2); btnPrimary=Btn(17,Hex(0x0B,0x22,0x0F),Plant);
         btnGhost=Btn(14,Text,Panel); card=Btn(13,Text,Panel); cardSel=Btn(13,Text,Panel2); chip=Btn(12,Text,Panel2);
+        cell=Make(12,Text,FontStyle.Normal,TextAnchor.MiddleCenter);
+        cell.normal.background=null; cell.hover.background=null; cell.active.background=null; cell.clipping=TextClipping.Overflow;
     }
     public static GUIStyle Label{get{Ensure();return label;}}
     public static GUIStyle DimS{get{Ensure();return dim;}}
@@ -58,6 +63,7 @@ public static class GglfUi
     public static GUIStyle Card{get{Ensure();return card;}}
     public static GUIStyle CardSel{get{Ensure();return cardSel;}}
     public static GUIStyle Chip{get{Ensure();return chip;}}
+    public static GUIStyle Cell{get{Ensure();return cell;}}
 
     // 阵营符文：共生圆 / 方舟方 / 观测三角 / 混沌三形（原版 icons.js factionMark）
     public static void Sigil(Rect r, int faction){

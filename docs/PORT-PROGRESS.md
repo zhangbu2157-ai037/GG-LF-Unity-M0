@@ -93,17 +93,22 @@ still drives unconverted protocols; the Web-rule engine lives in
    shots, acid, corpses, lens/activation/shock fields, graveyard, warehouse,
    spawn queue/batches/pulse. Title shows local-save status and a 继续上局
    button; auto-save runs after each cleared wave and on win/loss.
-- Unity EditMode suite: 52 tests, all green (legacy + canonical).
+- **Arkfall / spatial rider pass**: non-leak kills grant +6 energy; units deal
+   x1.35 to pinned enemies (same -0.05..0.72 gap rule, latent devourers
+   excluded); Shield Troopers transfer 30/50/80/100% of ally damage at E1/2/3/4
+   through their own shields before HP. Spatial Observer now projects a 3x3
+   phase-immunity aura while in space stance and is always phase-immune itself
+   (psychic/execute bypass remains).
+- Unity EditMode suite: 55 tests, all green (legacy + canonical).
 
 ## Not yet in canonical engine
 
 - Free walking/move orders between cells and full enemy spatial drift.
-- Arkfall exact riders: +6 kill energy and pinned-target +35% faction bonus,
-   shield trooper damage transfer at E>=1, progressive radiation rings at
-   0.25s cadence and accelerated rot cleanse, shield source caps, exact
-   corruption/rot interactions.
-- Observer exact riders: spatial observer projected phase/pull fields, full
-   stance-driven spatial attack envelopes, EMP radius from curvature drain,
+- Arkfall exact riders: progressive radiation rings at 0.25s cadence and
+   accelerated rot cleanse, exact shield source caps and corruption/rot
+   interaction edge cases.
+- Observer exact riders: spatial pull fields, full stance-driven spatial attack
+   envelopes, EMP radius from curvature drain,
    curvature amp drain slider and allied energy discount.
 - Chaos original hidden progression, sandbox, art and full UI parity.
 

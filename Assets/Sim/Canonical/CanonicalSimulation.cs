@@ -1122,19 +1122,49 @@ namespace GeneGearSim.Canonical
         private void DamageUnit(CanonicalUnit unit, double damage, bool bypassPhase = false)
         {
             if (unit == null || !unit.Alive || damage <= 0) return;
-            if (!bypassPhase && unit.Ability == "obs_phase" && unit.PhaseTimer > 0) return;
-            if (unit.ShieldHp > 0)
+            if (!bypassPhase && (unit.PhaseTimer > 0 || unit.Ability == "obs_space")) return;
+            if (!bypassPhase && FactionHas("human") && unit.Ability != "ark_shieldman")
             {
-                double shieldMul = ActiveUnitCountWith("chaos_curvature_collector") > 0 ? 2 : 1;
-                double soak = Math.Min(unit.ShieldHp * shieldMul, damage);
-                unit.ShieldHp = Math.Max(0, unit.ShieldHp - soak / shieldMul);
-                damage -= soak;
-                unit.LastShieldDamageAt = Time;
+                var helpers = new List<CanonicalUnit>();
+                double ratio = 0;
+                foreach (var h in Units)
+                {
+                    if (!h.Alive || h == unit || h.Ability != "ark_shieldman") continue;
+                    if (Math.Abs(h.Row - unit.Row) > h.Range || Math.Abs(h.Col - unit.Col) > h.Range) continue;
+                    helpers.Add(h);
+                    double r = h.Level >= 4 ? 1 : h.Level >= 3 ? .8 : h.Level >= 2 ? .5 : h.Level >= 1 ? .3 : 0;
+                    if (r > ratio) ratio = r;
+                }
+                if (ratio > 0 && helpers.Count > 0)
+                {
+                    double moved = damage * ratio;
+                    double each = moved / helpers.Count;
+                    foreach (var h in helpers)
+                    {
+                        double left = AbsorbUnitShield(h, each);
+                        if (ActiveUnitCountWith("chaos_curvature_collector") > 0)
+                            left = Math.Min(left, Math.Max(1, h.Hp * .5));
+                        if (left > 0) h.Hp -= left;
+                        h.LastDamagedAt = Time;
+                    }
+                    damage -= moved;
+                }
             }
+            damage = AbsorbUnitShield(unit, damage);
             if (ActiveUnitCountWith("chaos_curvature_collector") > 0)
                 damage = Math.Min(damage, Math.Max(1, unit.Hp * 0.5));
             if (damage > 0) unit.Hp -= damage;
             unit.LastDamagedAt = Time;
+        }
+
+        private double AbsorbUnitShield(CanonicalUnit unit, double damage)
+        {
+            if (unit.ShieldHp <= 0 || damage <= 0) return damage;
+            double shieldMul = ActiveUnitCountWith("chaos_curvature_collector") > 0 ? 2 : 1;
+            double soak = Math.Min(unit.ShieldHp * shieldMul, damage);
+            unit.ShieldHp = Math.Max(0, unit.ShieldHp - soak / shieldMul);
+            unit.LastShieldDamageAt = Time;
+            return damage - soak;
         }
 
         private void DamageEnemy(CanonicalEnemy enemy, double amount)
@@ -1142,6 +1172,32 @@ namespace GeneGearSim.Canonical
             if (enemy == null || !enemy.Alive || amount <= 0) return;
             if (ActiveUnitCountWith("chaos_singularity_device") > 0) amount *= 1.5;
             enemy.Hp -= amount;
+        }
+
+        private bool IsPinned(CanonicalEnemy enemy)
+        {
+            foreach (var u in Units)
+            {
+                if (!u.Alive) continue;
+                if (u.Ability == "sym_trap" && u.SynergyLevel == 0) continue;
+                if (u.Size <= 1)
+                {
+                    if (u.Row != enemy.Row) continue;
+                    double gap = enemy.ColF - u.Col;
+                    if (gap >= -0.05 && gap <= 0.72) return true;
+                    continue;
+                }
+                for (int r = u.Row; r < u.Row + u.Size; r++)
+                {
+                    if (r != enemy.Row) continue;
+                    for (int c = u.Col; c < u.Col + u.Size; c++)
+                    {
+                        double gap = enemy.ColF - c;
+                        if (gap >= -0.05 && gap <= 0.72) return true;
+                    }
+                }
+            }
+            return false;
         }
 
         private static void AccumulateMod(string modId, ref double hpMul, ref double damageMul,
@@ -1410,10 +1466,23 @@ namespace GeneGearSim.Canonical
 
         private void UpdateUnits(double step)
         {
+            foreach (var owner in Units)
+            {
+                if (!owner.Alive || owner.Ability != "obs_space" || !owner.ObsSpace) continue;
+                double radius = owner.Def.PhaseRadius > 0 ? owner.Def.PhaseRadius : 1;
+                foreach (var ally in Units)
+                {
+                    if (!ally.Alive || ally == owner) continue;
+                    if (Math.Abs(ally.Row - owner.Row) > radius || Math.Abs(ally.Col - owner.Col) > radius) continue;
+                    ally.PhaseTimer = Math.Max(ally.PhaseTimer, 0.3);
+                }
+            }
             for (int i = 0; i < Units.Count; i++)
             {
                 var u = Units[i];
                 if (!u.Alive) continue;
+                if (u.Ability != "obs_phase" && u.PhaseTimer > 0)
+                    u.PhaseTimer = Math.Max(0, u.PhaseTimer - step);
                 u.BonusCooldown = Math.Max(0, u.BonusCooldown - step);
                 u.SuppressTimer = Math.Max(0, u.SuppressTimer - step);
                 u.EmpActivationTimer = Math.Max(0, u.EmpActivationTimer - step);
@@ -2664,6 +2733,7 @@ namespace GeneGearSim.Canonical
                 {
                     double damage = p.Damage;
                     if (hit.Def.EmShield > 0 && p.Row != hit.Row) damage *= 1 - hit.Def.EmShield;
+                    if (FactionHas("human") && IsPinned(hit)) damage *= 1.35;
                     var source = UnitById(p.SourceUnitId);
                     if (source != null)
                     {
@@ -2727,6 +2797,7 @@ namespace GeneGearSim.Canonical
                 if (e.Alive || e.DeathProcessed) continue;
                 e.DeathProcessed = true;
                 if (!e.Leaked) EmitSound("kill");
+                if (!e.Leaked && FactionHas("human")) Energy += 6;
                 if (!e.Leaked && e.Def.OnDeathPrion)
                 {
                     int cell = (int)Math.Floor(e.ColF);

@@ -923,4 +923,65 @@ public sealed class CanonicalSimulationTests
         CanonicalSaveSystem.Clear(slot);
         Assert.IsFalse(CanonicalSaveSystem.HasSave(slot));
     }
+
+    [Test]
+    public void HumanKillsGrantSixEnergyAndPinnedTargetsTakeBonus()
+    {
+        var s = HumanBoard();
+        s.Energy = 1000;
+        s.SpawnEnemyAt("crawler", 0, 5.0, 0);
+        s.Update(0.05);
+        Assert.AreEqual(1006.005, s.Energy, 1e-9);
+
+        var p = HumanBoard();
+        Assert.IsTrue(p.TryDeploy("ark_oil", 2, 2));
+        Assert.IsTrue(p.TryDeploy("ark_infantry", 3, 0));
+        var e = p.SpawnEnemyAt("crawler", 3, 0.5, 1000);
+        e.Speed = 0;
+        for (int i = 0; i < 8; i++) p.Update(0.05);
+        Assert.AreEqual(959.5, e.Hp, 1e-9);
+    }
+
+    [Test]
+    public void ShieldTrooperTransfersShareOfDamageAtE1()
+    {
+        var s = HumanBoard();
+        Assert.IsTrue(s.TryDeploy("ark_oil", 2, 2));
+        Assert.IsTrue(s.TryDeploy("ark_accel", 4, 3));
+        Assert.IsTrue(s.TryDeploy("ark_amp", 5, 1));
+        Assert.IsTrue(s.TryDeploy("ark_guard", 3, 2));
+        Assert.IsTrue(s.TryDeploy("ark_infantry", 1, 0));
+        Assert.IsTrue(s.TryDeploy("ark_shieldman", 1, 1));
+        var infantry = s.UnitAtCell(1, 0);
+        var shield = s.UnitAtCell(1, 1);
+        Assert.AreEqual(1, shield.Level);
+        var e = s.SpawnEnemyAt("crawler", 1, 0.5, 1000);
+        e.Speed = 0;
+        s.Update(0.05);
+        Assert.AreEqual(997.9, shield.ShieldHp, 1e-9);
+        Assert.AreEqual(995.1, infantry.ShieldHp, 1e-9);
+    }
+
+    [Test]
+    public void SpatialObserverProjectsPhaseImmunityToNearbyAlly()
+    {
+        var s = ThirdBoard();
+        Assert.IsTrue(s.TryDeploy("space_accumulator", 0, 0));
+        Assert.IsTrue(s.TryDeploy("protocol_tower", 0, 1));
+        Assert.IsTrue(s.TryDeploy("gravity_controller", 0, 2));
+        Assert.IsTrue(s.TryDeploy("observer", 0, 3));
+        Assert.IsTrue(s.TryDeploy("overclock", 0, 4));
+        var ally = s.UnitAtCell(0, 3);
+        var spatial = s.UnitAtCell(0, 4);
+        Assert.IsTrue(spatial.ObsSpace);
+        s.Update(0.05);
+        Assert.Greater(ally.PhaseTimer, 0.0);
+        var damage = typeof(CanonicalSimulation).GetMethod("DamageUnit",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        double allyHp = ally.Hp, spatialHp = spatial.Hp;
+        damage.Invoke(s, new object[] { ally, 50.0, false });
+        damage.Invoke(s, new object[] { spatial, 50.0, false });
+        Assert.AreEqual(allyHp, ally.Hp, 1e-9);
+        Assert.AreEqual(spatialHp, spatial.Hp, 1e-9);
+    }
 }

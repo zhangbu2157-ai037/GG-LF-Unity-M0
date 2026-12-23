@@ -87,7 +87,7 @@ public sealed class GameBootstrap : MonoBehaviour
     private void OnGUI()
     {
         var bg = Icon("Art/Background/canyon_wetland");
-        if (bg != null) GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), bg, ScaleMode.ScaleAndCrop);
+        if (bg != null) GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), bg, ScaleMode.StretchToFill);
         string[] modeNames = { "共生", "方舟", "观测", "混合" };
         for (int i = 0; i < 4; i++)
             if (GUI.Button(new Rect(10 + i * 90, 8, 82, 26), (mode == (ProtocolMode)i ? "▶" : "") + modeNames[i]))
@@ -118,11 +118,15 @@ public sealed class GameBootstrap : MonoBehaviour
         if (GUI.Button(new Rect(610, modsY, 140, 28), (recallMode ? "▶" : "") + "回收重部署"))
         { recallMode = true; selectedMod = -1; }
 
-        float ox = 60, oy = modsY + 40, cell = 72;
+        // 棋盘与背景图石砖平台对齐：平台在背景图中的归一化范围 x[0.146,0.854] y[0.260,0.825]
+        float ox = Screen.width * 0.146f, oy = Screen.height * 0.260f;
+        float cellW = Screen.width * 0.708f / Simulation.Cols;
+        float cellH = Screen.height * 0.565f / Simulation.Rows;
+        float cell = cellW;
         for (int r = 0; r < Simulation.Rows; r++)
             for (int c = 0; c < Simulation.Cols; c++)
             {
-                var rect = new Rect(ox + c * cell, oy + r * cell, cell - 4, cell - 4);
+                var rect = new Rect(ox + c * cellW, oy + r * cellH, cellW - 2, cellH - 2);
                 var u = sim.UnitAt(c, r);
                 string label = sim.Grey[c, r] ? "灰腐\n" : "";
                 if (u != null)
@@ -146,7 +150,7 @@ public sealed class GameBootstrap : MonoBehaviour
             }
         foreach (var e in sim.Enemies)
         {
-            float x = ox + (float)e.X * cell, y = oy + e.Row * cell;
+            float x = ox + (float)e.X * cellW, y = oy + e.Row * cellH;
             var icon = Icon(ArtMap.IconPath(e.Kind));
             if (icon != null) GUI.DrawTexture(new Rect(x, y, 36, 36), icon);
             GUI.Box(new Rect(x, y + 8, 54, 40),
@@ -156,7 +160,7 @@ public sealed class GameBootstrap : MonoBehaviour
         }
         if (sim.Phase != Phase.Playing)
         {
-            float sy = oy + Simulation.Rows * cell + 10;
+            float sy = oy + Simulation.Rows * cellH + 10;
             GUI.Label(new Rect(10, sy, 500, 30),
                 sim.Phase == Phase.Won ? "通关！已解锁下一关（存档已写入）" : "核心失守");
             GUI.TextArea(new Rect(10, sy + 32, 640, 220), Review.Generate(sim));

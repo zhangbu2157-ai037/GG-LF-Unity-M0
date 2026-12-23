@@ -45,6 +45,7 @@ public sealed partial class GameBootstrap : MonoBehaviour
 
     private void Start()
     {
+        GglfAudio.Init(gameObject);
         unlockedWave = PlayerPrefs.GetInt("gg_m0_unlocked", 1);
         NewGame(mode);
     }
@@ -131,6 +132,7 @@ public sealed partial class GameBootstrap : MonoBehaviour
             modelTimer += Time.deltaTime;
             if (modelTimer > 0.4f) { modelTimer = 0f; SyncModels(); }
         }
+        DrainCanonicalAudio();
         if (onTitle || paused || showHelp) return;
         if (canonMode)
         {
@@ -217,6 +219,13 @@ public sealed partial class GameBootstrap : MonoBehaviour
     {
         var e = Event.current;
         if (e == null) return;
+        if (e.type == EventType.KeyDown && e.keyCode == KeyCode.M)
+        {
+            bool nowMuted = GglfAudio.ToggleMute();
+            feed.Add(nowMuted ? "已静音。按 M 重新开启音效。" : "已开启程序化音效。");
+            e.Use();
+            return;
+        }
         if (canonMode && !onTitle) { HandleCanonicalShortcuts(e); return; }
         if (e.type == EventType.KeyDown)
         {

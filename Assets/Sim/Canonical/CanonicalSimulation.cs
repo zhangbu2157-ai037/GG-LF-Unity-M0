@@ -231,6 +231,7 @@ namespace GeneGearSim.Canonical
         public readonly List<GraveyardRecord> Graveyard = new List<GraveyardRecord>();
         private double obsBeamClock = 0.25;
         public readonly List<string> Warehouse = new List<string>();
+        public readonly List<string> SoundEvents = new List<string>();
         public int WarehouseCap = 30;
         public int SolarChain;
         public double SolarLastAt;
@@ -316,6 +317,11 @@ namespace GeneGearSim.Canonical
         public bool InfiniteEnergyActive
         {
             get { return ActiveUnitCountWith("chaos_infinite_energy") > 0; }
+        }
+
+        private void EmitSound(string name)
+        {
+            if (SoundEvents.Count < 256) SoundEvents.Add(name);
         }
 
         public CardSlot Slot(string cardId)
@@ -600,6 +606,7 @@ namespace GeneGearSim.Canonical
             if (def.Kind == "unit")
             {
                 PlaceUnit(def, row, col, verdict.Cells);
+                EmitSound("place");
             }
             else
             {
@@ -641,6 +648,7 @@ namespace GeneGearSim.Canonical
             if (mod.Shields > 0) unit.Shield += mod.Shields;
             RefreshPlantSynergy();
             LastError = "";
+            EmitSound("mod");
             return true;
         }
 
@@ -681,6 +689,7 @@ namespace GeneGearSim.Canonical
         {
             if (def.Ability == "sym_strike")
             {
+                EmitSound("strike");
                 double damage = (def.Damage > 0 ? def.Damage : 100) * (1 + SolarChain);
                 foreach (var e in Enemies)
                 {
@@ -693,6 +702,7 @@ namespace GeneGearSim.Canonical
             }
             else if (def.Ability == "sym_powder")
             {
+                EmitSound("purge");
                 double heal = def.Heal > 0 ? def.Heal : 50;
                 foreach (var cell in cells) ClearPrion(cell[0], cell[1]);
                 foreach (var u in Units)
@@ -706,6 +716,7 @@ namespace GeneGearSim.Canonical
             }
             else if (def.Ability == "ark_barrage")
             {
+                EmitSound("strike");
                 double damage = def.Damage > 0 ? def.Damage : 1000;
                 foreach (var e in Enemies)
                 {
@@ -723,6 +734,7 @@ namespace GeneGearSim.Canonical
             }
             else if (def.Ability == "ark_heal")
             {
+                EmitSound("collect");
                 double ratio = def.HealRatio > 0 ? def.HealRatio : 0.6;
                 foreach (var u in Units)
                 {
@@ -739,6 +751,7 @@ namespace GeneGearSim.Canonical
             }
             else if (def.Ability == "obs_emp")
             {
+                EmitSound("emp");
                 foreach (var cell in cells) ClearPrion(cell[0], cell[1]);
                 foreach (var e in Enemies)
                 {
@@ -772,6 +785,7 @@ namespace GeneGearSim.Canonical
             }
             else if (def.Ability == "obs_lens")
             {
+                EmitSound("chrono");
                 GravityLensFields.Add(new GravityLensField
                 {
                     Row = row, Col = col, ExpiresAt = Time + (def.Duration > 0 ? def.Duration : 10),
@@ -780,6 +794,7 @@ namespace GeneGearSim.Canonical
             }
             else if (def.Ability == "chaos_singularity_activation")
             {
+                EmitSound("chrono");
                 ObserverActivationFields.Add(new ObserverActivationField
                 {
                     Row = row, Col = col, ExpiresAt = Time + (def.Duration > 0 ? def.Duration : 30)
@@ -787,6 +802,7 @@ namespace GeneGearSim.Canonical
             }
             else if (def.Ability == "chaos_emp_activation")
             {
+                EmitSound("overclock");
                 double shield = def.Shield > 0 ? def.Shield : 3000;
                 double duration = def.Duration > 0 ? def.Duration : 30;
                 foreach (var unit in Units)
@@ -1216,6 +1232,7 @@ namespace GeneGearSim.Canonical
             SpawnTimer = 1.15;
             WaveHpMul = wave.HpMul > 0 ? wave.HpMul : 1;
             WaveDmgMul = wave.DmgMul > 0 ? wave.DmgMul : 1;
+            EmitSound("wave");
             return true;
         }
 
@@ -1372,7 +1389,7 @@ namespace GeneGearSim.Canonical
             UpdateProjectiles(step);
             UpdateCorpses(step);
             ProcessDeaths();
-            if (Core <= 0) { Core = 0; Phase = SimPhase.Lost; return; }
+            if (Core <= 0) { Core = 0; Phase = SimPhase.Lost; EmitSound("lose"); return; }
             if (Phase == SimPhase.Wave && SpawnQueue.Count == 0 && !AnyAlive(Enemies)) CompleteWave();
         }
 
@@ -1535,7 +1552,7 @@ namespace GeneGearSim.Canonical
                             granted = true;
                         }
                     }
-                    if (granted) u.Cooldown = AttackDelay(u);
+                    if (granted) { u.Cooldown = AttackDelay(u); EmitSound("shield"); }
                 }
                 else if (u.Ability == "ark_arc")
                 {
@@ -1586,6 +1603,7 @@ namespace GeneGearSim.Canonical
                     if (u.Cooldown > 0) continue;
                     var targets = ObsTargets(u, u.ObsSpace, 0, true);
                     if (targets.Count == 0) { u.Cooldown = 0.2; continue; }
+                    EmitSound("beam");
                     u.Cooldown = ObsAttackDelay(u, true, 1);
                     int limit = 1 + (u.ObsScatter ? (int)(u.Def.ScatterTargets > 0 ? u.Def.ScatterTargets : 2) : 0);
                     for (int t = 0; t < limit && t < targets.Count; t++)
@@ -1607,6 +1625,7 @@ namespace GeneGearSim.Canonical
                     if (u.Cooldown > 0) continue;
                     var targets = ObsTargets(u, false, u.ObsSpace ? 1 : 0, u.ObsScatter);
                     if (targets.Count == 0) { u.Cooldown = 0.2; continue; }
+                    EmitSound("beam");
                     u.Cooldown = ObsAttackDelay(u, false, 1);
                     foreach (var e in targets)
                     {
@@ -1631,9 +1650,13 @@ namespace GeneGearSim.Canonical
                     if (targets.Count == 0)
                     {
                         if (TryReviveFromGraveyard(u, u.ObsHigh))
+                        {
                             u.Cooldown = ObsAttackDelay(u, true, 0.5);
+                            EmitSound("chrono");
+                        }
                         continue;
                     }
+                    EmitSound("chrono");
                     u.Cooldown = ObsAttackDelay(u, true, 0.5);
                     foreach (var e in targets)
                     {
@@ -1650,6 +1673,7 @@ namespace GeneGearSim.Canonical
                     u.Cooldown -= step;
                     if (u.Cooldown <= 0 && victims.Count > 0)
                     {
+                        EmitSound("chrono");
                         foreach (var e in victims) if (e.Alive) DamageEnemy(e, 1);
                         u.Cooldown = ObsAttackDelay(u, false, 0.4);
                     }
@@ -1824,6 +1848,7 @@ namespace GeneGearSim.Canonical
                 DirRow = dr / dist, DirCol = dc / dist, MaxTravel = dist, Damage = damage,
                 SourceCard = u.CardId, SourceUnitId = u.Id
             });
+            EmitSound(u.Def.Faction == "plant" ? "spore" : "shot");
         }
 
         private bool QueueMultiVolley(CanonicalUnit u, WebCell cell)
@@ -1870,6 +1895,7 @@ namespace GeneGearSim.Canonical
             if (!cell.Prion) dmg *= 1.2;
             for (int i = 0; i < assignments.Count; i++)
                 PendingShots.Add(new PendingShot { Unit = u, Target = assignments[i], Delay = 0.15 * i, Damage = dmg });
+            EmitSound("spore");
             return true;
         }
 
@@ -1926,6 +1952,7 @@ namespace GeneGearSim.Canonical
             {
                 e.EatLeft = e.Def.EatTime > 0 ? e.Def.EatTime : 2.2;
                 e.EatTarget = blocker;
+                EmitSound("eat");
                 return;
             }
             e.AttackCooldown -= step;
@@ -1947,6 +1974,7 @@ namespace GeneGearSim.Canonical
                 if (Energy < ExciseCost) return false;
                 Energy -= ExciseCost;
                 Corpses.RemoveAt(i);
+                EmitSound("excise");
                 return true;
             }
             return false;
@@ -1990,6 +2018,7 @@ namespace GeneGearSim.Canonical
             }
             RefreshPlantSynergy();
             LastError = "";
+            EmitSound("select");
             return true;
         }
 
@@ -2047,6 +2076,7 @@ namespace GeneGearSim.Canonical
                 unit.VineCooldown = 1.0;
             }
             LastError = "";
+            EmitSound("place");
             return true;
         }
 
@@ -2087,6 +2117,7 @@ namespace GeneGearSim.Canonical
                         e.ForgedMods.Add(modId);
                         ApplyInheritedMod(e, modId);
                         chosen.Life = 0;
+                        EmitSound("mod");
                         return;
                     }
                 }
@@ -2116,6 +2147,7 @@ namespace GeneGearSim.Canonical
             target.Inherited.Add(forged);
             ApplyInheritedMod(target, forged);
             target.ForgedBirth = true;
+            EmitSound("inherit");
         }
 
         private void UpdateEnemies(double step)
@@ -2147,6 +2179,7 @@ namespace GeneGearSim.Canonical
                             victim.Hp = 0;
                             e.EatLeft = -1;
                             e.Hp = Math.Min(e.MaxHp, e.Hp + 80);
+                            EmitSound("eatDone");
                         }
                     }
                     continue;
@@ -2192,6 +2225,7 @@ namespace GeneGearSim.Canonical
                 {
                     Core = Math.Max(0, Core - e.CoreDmg);
                     e.Hp = 0; e.Leaked = true;
+                    EmitSound("leak");
                 }
             }
         }
@@ -2213,6 +2247,7 @@ namespace GeneGearSim.Canonical
                 e.Inherited.Add(modId);
                 ApplyInheritedMod(e, modId);
             }
+            if (take > 0) EmitSound("inherit");
         }
 
         private static void ApplyInheritedMod(CanonicalEnemy e, string modId)
@@ -2684,6 +2719,7 @@ namespace GeneGearSim.Canonical
             {
                 if (e.Alive || e.DeathProcessed) continue;
                 e.DeathProcessed = true;
+                if (!e.Leaked) EmitSound("kill");
                 if (!e.Leaked && e.Def.OnDeathPrion)
                 {
                     int cell = (int)Math.Floor(e.ColF);
@@ -2719,6 +2755,7 @@ namespace GeneGearSim.Canonical
                 if (!Units[i].Alive)
                 {
                     var dead = Units[i];
+                    EmitSound("unitDown");
                     var mods = new List<string>();
                     if (!string.IsNullOrEmpty(dead.ModG)) mods.Add(dead.ModG);
                     if (!string.IsNullOrEmpty(dead.ModM)) mods.Add(dead.ModM);
@@ -2761,8 +2798,10 @@ namespace GeneGearSim.Canonical
             if (!Endless && WaveIndex >= GameData.Waves.Length - 1)
             {
                 Phase = SimPhase.Won;
+                EmitSound("win");
                 return;
             }
+            EmitSound("clear");
             Core = Math.Min(CoreMax, Core + 6);
             WaveIndex += 1;
             Phase = SimPhase.Prep;

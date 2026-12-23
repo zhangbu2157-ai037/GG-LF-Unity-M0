@@ -78,6 +78,14 @@ still drives unconverted protocols; the Web-rule engine lives in
    their earliest in-window snapshot (or to the lane gate in space stance), and
    with no target revives the newest eligible graveyard ally at half HP (full HP
    in high-energy stance), clearing mods and using the nearest free column.
+- **Procedural audio**: ported all 26 WebAudio synthesised cues (select, place,
+   deny, collect, shot, beam, spore, bite, kill, unitDown, leak, wave, clear,
+   eat, eatDone, inherit, purge, emp, strike, overclock, mod, shield, chrono,
+   excise, win, lose) into runtime-generated `AudioClip`s with tone/noise
+   layers, envelopes and pitch glides. Ambient low drone loops in the
+   background. `M` toggles mute; `gg_lawn_muted` persists via PlayerPrefs.
+   Simulation emits sound events for card placement, tactics, waves, kills,
+   leaks, mod installs/excisions, forge/inherit, EMP and observer actions.
 - Unity EditMode suite: 51 tests, all green (legacy + canonical).
 
 ## Not yet in canonical engine
@@ -90,7 +98,7 @@ still drives unconverted protocols; the Web-rule engine lives in
 - Observer exact riders: spatial observer projected phase/pull fields, full
    stance-driven spatial attack envelopes, EMP radius from curvature drain,
    curvature amp drain slider and allied energy discount.
-- Chaos original hidden/save progression; saves, sandbox, audio, art and full
+- Chaos original hidden/save progression; saves, sandbox, art and full
    UI parity.
 
 ## Next order

@@ -46,6 +46,13 @@ public sealed partial class GameBootstrap
         feed.Add(FactionNames[(int)mode] + " · Canonical 规则：选卡后点击菱形格部署。右键取消预选。");
     }
 
+    private void DrainCanonicalAudio()
+    {
+        if (canon == null || canon.SoundEvents.Count == 0) return;
+        for (int i = 0; i < canon.SoundEvents.Count; i++) GglfAudio.Play(canon.SoundEvents[i]);
+        canon.SoundEvents.Clear();
+    }
+
     private void HandleCanonicalShortcuts(Event e)
     {
         if (e.type == EventType.KeyDown)
@@ -381,7 +388,7 @@ public sealed partial class GameBootstrap
         }
         y += 100f;
         GUI.Label(new Rect(rx + 12, y, rw - 24, 58),
-            FactionNames[(int)mode] + " · Canonical 规则\n右键取消预选 · Space 暂停 · F 切速\nEnter 提前开战 · 1–6 选卡", GglfUi.Small);
+            FactionNames[(int)mode] + " · Canonical 规则\n右键取消预选 · Space 暂停 · F 切速 · M 静音\nEnter 提前开战 · 1–6 选卡", GglfUi.Small);
 
         float benchY = H - 214f;
         GUI.Label(new Rect(rx + 12, benchY, rw - 90, 20),

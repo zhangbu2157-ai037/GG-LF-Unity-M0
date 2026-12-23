@@ -34,7 +34,7 @@ namespace GeneGearSim
 
     public sealed class Simulation
     {
-        public const int Cols = 5, Rows = 7, TotalWaves = 6;
+        public const int Cols = 7, Rows = 5, TotalWaves = 6;
         public const double Dt = 0.1;
         public int Tick, Wave = 1, Parts, Core = 100;
         public double Energy = 150;

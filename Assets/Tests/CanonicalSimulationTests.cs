@@ -635,4 +635,50 @@ public sealed class CanonicalSimulationTests
         s.Update(0.05);
         Assert.AreEqual(before, anchor.Hp, 1e-9);
     }
+
+    [Test]
+    public void ChaosInfiniteEnergyLocksEnergyAndZeroesUnfixedCosts()
+    {
+        var s = new CanonicalSimulation("chaos", 61u, 7);
+        s.Energy = 20000;
+        Assert.IsTrue(s.TryDeploy("sym_amp", 0, 0));
+        Assert.IsTrue(s.TryDeploy("sym_converter", 0, 1));
+        Assert.IsTrue(s.TryDeploy("sym_core", 2, 0));
+        Assert.IsTrue(s.TryDeploy("ark_oil", 0, 2));
+        Assert.IsTrue(s.TryDeploy("ark_accel", 1, 2));
+        Assert.IsTrue(s.TryDeploy("ark_amp", 3, 3));
+        Assert.IsTrue(s.TryDeploy("chaos_infinite_energy", 4, 0));
+        Assert.AreEqual(1000000.0, s.Energy, 1e-9);
+        Assert.AreEqual(20.0, s.EnergyPerSecond(), 1e-9);
+        Assert.AreEqual(0.0, s.EffectiveCost(GameData.Card("sprout")), 1e-9);
+        Assert.AreEqual(10000.0, s.EffectiveCost(GameData.Card("chaos_infinite_energy")), 1e-9);
+        Assert.IsTrue(s.TryDeploy("sprout", 1, 0));
+        Assert.AreEqual(1000000.0, s.Energy, 1e-9);
+        s.Update(0.05);
+        Assert.AreEqual(1000000.0, s.Energy, 1e-9);
+    }
+
+    [Test]
+    public void ChaosSingularityDeviceSlowsAndAmplifiesEnemyDamage()
+    {
+        var s = new CanonicalSimulation("chaos", 62u, 7);
+        s.Energy = 1000000;
+        Assert.IsTrue(s.TryDeploy("sym_amp", 0, 0));
+        Assert.IsTrue(s.TryDeploy("sym_converter", 0, 1));
+        Assert.IsTrue(s.TryDeploy("sym_core", 2, 0));
+        Assert.IsTrue(s.TryDeploy("space_accumulator", 0, 3));
+        Assert.IsTrue(s.TryDeploy("protocol_tower", 0, 4));
+        Assert.IsTrue(s.TryDeploy("gravity_controller", 0, 5));
+        Assert.IsTrue(s.TryDeploy("curvature_amp", 0, 6));
+        Assert.IsTrue(s.TryDeploy("chaos_singularity_device", 4, 3));
+        var e = s.SpawnEnemyAt("crawler", 6, 6.0, 1000);
+        double speed = e.Speed;
+        s.Update(0.05);
+        Assert.AreEqual(6.0 - speed * 0.5 * 0.05, e.ColF, 1e-9);
+        var method = typeof(CanonicalSimulation).GetMethod("DamageEnemy",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        var e2 = s.SpawnEnemyAt("crawler", 6, 6.0, 1000);
+        method.Invoke(s, new object[] { e2, 10.0 });
+        Assert.AreEqual(985.0, e2.Hp, 1e-9);
+    }
 }

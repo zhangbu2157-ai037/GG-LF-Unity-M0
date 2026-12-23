@@ -42,13 +42,19 @@ still drives unconverted protocols; the Web-rule engine lives in
    singularity drain, gravity lens field, EMP stun/damage/rot clear, ranger
    lane/circle marks, frequency slow/debuff/high execute, phase anchor phase
    invulnerability + burst, plus baseline ranger/temporal/spatial actions.
-- **Canonical in-game view for Symbiosis, Arkfall and Observer**: starting any of
-   the three from the title uses `CanonicalSimulation` via
-   `GameBootstrap.Canonical.cs` — diamond
-   board following expansion, live energy rate, 12-card rail, warehouse/mod
-   buttons, corpse excision, inspector, early-start button, pause/help/end and
-   hotkeys. Chaos still uses the legacy M1 view.
-- Unity EditMode suite: 39 tests, all green (legacy + canonical).
+- **Chaos foundation (canonical)**: all 5 Chaos cards are deployable. Infinite
+   Energy locks energy at 1,000,000, reports 20/s and makes non-fixed-cost
+   cards free; Singularity Device halves enemy speed and raises all enemy
+   damage taken to x1.5; Curvature Collector doubles shield effectiveness and
+   caps each hit at 50% current HP; Singularity Activation grants
+   space/scatter/high states in a 5x5 field for 30s; EMP Activation adds 3000
+   shield and doubles E-scaling for 30s.
+- **Canonical in-game view for all four protocols**: title starts route to
+   `CanonicalSimulation` via `GameBootstrap.Canonical.cs`; Chaos uses a 5x5
+   board, tabbed 4-faction card library, diamond board, live resources,
+   warehouse/mod buttons, corpse excision, inspector, pause/help/end and
+   hotkeys.
+- Unity EditMode suite: 41 tests, all green (legacy + canonical).
 
 ## Not yet in canonical engine
 
@@ -58,14 +64,16 @@ still drives unconverted protocols; the Web-rule engine lives in
    shield trooper damage transfer at E>=1, progressive radiation rings at
    0.25s cadence and accelerated rot cleanse, shield source caps, exact
    corruption/rot interactions.
-- Observer exact riders: EMP shock fields and scatter state, spatial observer
+- Observer exact riders: EMP shock fields, scatter from EMP, spatial observer
    projected phase/pull fields, temporal observer rewind and graveyard revival,
    curvature amp drain slider and ally energy discount, full stance-driven
-   spatial attack envelopes; Chaos (5 cards + mixed rules), endless counts,
-   saves, sandbox, audio, art and full UI parity.
+   spatial attack envelopes.
+- Chaos endgame support: endless wave generation/board growth beyond wave 10,
+   exact escalation, original hidden/save progression; saves, sandbox, audio,
+   art and full UI parity.
 
 ## Next order
 
 1. Complete Observer stances/EMP fields/chrono revival and curvature slider.
-2. Port Chaos (5 cards + mixed rules), then remaining Arkfall riders and bench.
-3. Move the remaining screens to canonical, then saves/audio/art polish.
+2. Complete Chaos endless flow and the remaining Observer/Arkfall riders.
+3. Move runner/save/sandbox screens to canonical, then audio, art and polish.

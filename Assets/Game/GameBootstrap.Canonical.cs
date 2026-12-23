@@ -14,6 +14,7 @@ public sealed partial class GameBootstrap
     private string canonPendingMod;
     private bool canonCardArmed = true;
     private CanonicalUnit canonInspected;
+    private int canonLibraryTab;
     private static Texture2D canonDiamond;
 
     private static bool CanonPlaying(SimPhase p)
@@ -26,8 +27,10 @@ public sealed partial class GameBootstrap
         mode = startMode;
         canonMode = true;
         canon = new CanonicalSimulation(startMode == ProtocolMode.Ark ? "human"
-            : startMode == ProtocolMode.Observer ? "third" : "plant",
+            : startMode == ProtocolMode.Observer ? "third"
+            : startMode == ProtocolMode.Mixed ? "chaos" : "plant",
             (uint)(12345 + Environment.TickCount % 100000));
+        canonLibraryTab = 0;
         canonCardArmed = true;
         canonSelectedCard = canon.Cards.Count > 0 ? canon.Cards[0].DefId : "sym_amp";
         canonPendingMod = null;
@@ -282,9 +285,29 @@ public sealed partial class GameBootstrap
         GglfUi.Box(new Rect(rx, ry, rw, H - ry - 16), GglfUi.Panel, GglfUi.Line);
         GUI.Label(new Rect(rx + 12, ry + 8, rw - 20, 20), "卡牌库  CARD LIBRARY", Bold(GglfUi.Label));
         float y = ry + 34f;
+        string[] chaosTabs = { "plant", "human", "third", "chaos" };
+        string[] chaosTabNames = { "共生", "方舟", "观测", "混沌" };
+        if (canon.FactionId == "chaos")
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                var tab = new Rect(rx + 8 + i * ((rw - 16f) / 4f), y, (rw - 22f) / 4f, 25f);
+                bool active = canonLibraryTab == i;
+                GglfUi.Box(tab, active ? GglfUi.Panel2 : GglfUi.Panel,
+                    active ? GglfUi.FactionColor(i) : GglfUi.Line);
+                GUI.Label(tab, chaosTabNames[i], Center(GglfUi.Small, active ? GglfUi.Text : GglfUi.Dim));
+                if (GUI.Button(tab, "", GUIStyle.none))
+                {
+                    canonLibraryTab = i;
+                    canonCardArmed = false; canonPendingMod = null;
+                }
+            }
+            y += 30f;
+        }
         foreach (var slot in canon.Cards)
         {
             var def = slot.Def;
+            if (canon.FactionId == "chaos" && def.Faction != chaosTabs[canonLibraryTab]) continue;
             bool avail = canon.AvailabilityReason(def) == "";
             bool sel = canonCardArmed && canonSelectedCard == def.Id;
             var rect = new Rect(rx + 8, y, rw - 16, 32);

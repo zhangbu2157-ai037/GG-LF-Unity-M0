@@ -306,8 +306,7 @@ public sealed partial class GameBootstrap : MonoBehaviour
         if (GUI.Button(startRect, "以" + FactionNames[titleMode] + "开始  →", GglfUi.Primary))
         {
             onTitle = false; paused = false; acc = 0f; feed.Clear();
-            if (titleMode <= 2) StartCanonicalGame((ProtocolMode)titleMode);
-            else { canonMode = false; NewGame((ProtocolMode)titleMode); feed.Add("选择下方一张卡，再点击草坪空格部署单位。"); }
+            StartCanonicalGame((ProtocolMode)titleMode);
         }
         var helpRect = new Rect(hx + 266, hy + 452, 130, 50);
         GglfUi.Box(helpRect, GglfUi.Panel, GglfUi.Line);

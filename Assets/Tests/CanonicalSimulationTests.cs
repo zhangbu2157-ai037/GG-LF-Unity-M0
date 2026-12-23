@@ -1083,6 +1083,10 @@ public sealed class CanonicalSimulationTests
         e.Speed = 0;
         for (int i = 0; i < 11; i++) s.Update(0.05);
         Assert.AreEqual(1000.0, e.Hp, 1e-9);
+        for (int i = 0; i < 4; i++) s.Update(0.05);
+        Assert.AreEqual(1000.0, e.Hp, 1e-9);
+        s.Update(0.05);
+        s.Update(0.05);
         s.Update(0.05);
         s.Update(0.05);
         Assert.AreEqual(930.0, e.Hp, 1e-9);
@@ -1716,5 +1720,19 @@ public sealed class CanonicalSimulationTests
         Assert.Less(e.ColF, 4.0);
         Assert.Less(e.DriftRow, 0.0);
         Assert.Less(e.DriftCol, 0.0);
+    }
+
+    [Test]
+    public void UnitTargetingUsesCellColumnNotHalfCellAnchor()
+    {
+        var s = HumanBoard();
+        Assert.IsTrue(s.TryDeploy("ark_oil", 2, 2));
+        Assert.IsTrue(s.TryDeploy("ark_infantry", 3, 0));
+        var u = s.UnitAtCell(3, 0);
+        var e = s.SpawnEnemyAt("crawler", 3, 0.1, 1000);
+        e.Speed = 0;
+        u.Cooldown = 0;
+        for (int i = 0; i < 4; i++) s.Update(0.05);
+        Assert.Less(e.Hp, 1000.0);
     }
 }

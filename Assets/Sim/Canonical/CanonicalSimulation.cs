@@ -1203,8 +1203,8 @@ namespace GeneGearSim.Canonical
                     double range = Math.Max(na.Def.BeamRadius, nb.Def.BeamRadius);
                     if (range > 0 && dr * dr + dc * dc > range * range) continue;
                     double t;
-                    double d = PointSegmentDistance(row, col + 0.5, na.Row, na.Col + 0.5,
-                        nb.Row, nb.Col + 0.5, out t);
+                    double d = PointSegmentDistance(row, col, na.Row, na.Col,
+                        nb.Row, nb.Col, out t);
                     if (d <= 0.38) return true;
                 }
             return false;
@@ -1791,7 +1791,7 @@ namespace GeneGearSim.Canonical
                             foreach (var e in Enemies)
                             {
                                 if (!e.Alive) continue;
-                                double dr = e.Row - u.Row, dc = e.ColF - (u.Col + 0.5);
+                                double dr = e.Row - u.Row, dc = e.ColF - (u.Col);
                                 if (dr * dr + dc * dc <= 1.5 * 1.5) DamageEnemy(e, burst);
                             }
                         }
@@ -1888,7 +1888,7 @@ namespace GeneGearSim.Canonical
                     foreach (var e in Enemies)
                     {
                         if (!e.Alive) continue;
-                        double dr = e.Row - u.Row, dc = e.ColF - (u.Col + 0.5);
+                        double dr = e.Row - u.Row, dc = e.ColF - (u.Col);
                         double dist = Math.Sqrt(dr * dr + dc * dc);
                         if (dist > u.Range + 0.08 || dist >= bestDistance) continue;
                         bestDistance = dist; target = e;
@@ -1903,7 +1903,7 @@ namespace GeneGearSim.Canonical
                     double maxRadius = Math.Max(.5, u.Range);
                     u.RadWaves.Add(new RadianceWave
                     {
-                        Row = u.Row, Col = u.Col + 0.5, Age = 0, MaxRadius = maxRadius,
+                        Row = u.Row, Col = u.Col, Age = 0, MaxRadius = maxRadius,
                         Duration = Math.Max(0, (maxRadius - .5) / 2), TickTimer = .25,
                         Damage = damage, PrimaryId = target.Id
                     });
@@ -1942,7 +1942,7 @@ namespace GeneGearSim.Canonical
                     foreach (var e in Enemies)
                     {
                         if (!e.Alive || Math.Abs(e.Row - u.Row) > halfRows) continue;
-                        double gap = e.ColF - (u.Col + 0.5);
+                        double gap = e.ColF - (u.Col);
                         if (gap < -0.3 || gap > u.Range) continue;
                         if (gap < bestGap) { bestGap = gap; first = e; }
                     }
@@ -2129,7 +2129,7 @@ namespace GeneGearSim.Canonical
             if (u.AbilityTimer > 0) return;
             u.AbilityTimer = u.Level >= 4 ? .8 : u.Level >= 3 ? 1.4 : 2.2;
             double range = Math.Max(0, u.Range);
-            double centerRow = u.Row, centerCol = u.Col + .5;
+            double centerRow = u.Row, centerCol = u.Col;
             for (int r = 0; r < Rows; r++)
                 for (int c = 0; c < Cols; c++)
                 {
@@ -2253,7 +2253,7 @@ namespace GeneGearSim.Canonical
         private List<CanonicalEnemy> ObsTargets(CanonicalUnit u, bool circular, int rowRadius, bool all)
         {
             var list = new List<CanonicalEnemy>();
-            double posCol = u.Col + 0.5;
+            double posCol = u.Col;
             foreach (var e in Enemies)
             {
                 if (!e.Alive) continue;
@@ -2311,7 +2311,7 @@ namespace GeneGearSim.Canonical
             foreach (var e in Enemies)
             {
                 if (!e.Alive || e.Row != row) continue;
-                double gap = e.ColF - (u.Col + 0.5);
+                double gap = e.ColF - (u.Col);
                 if (gap < -0.3 || gap > range) continue;
                 if (best == null || e.ColF < best.ColF) best = e;
             }
@@ -2320,7 +2320,7 @@ namespace GeneGearSim.Canonical
 
         private void FireProjectile(CanonicalUnit u, CanonicalEnemy target, double damage)
         {
-            double startCol = u.Col + 0.5;
+            double startCol = u.Col;
             double dr = target.Row - u.Row;
             double dc = target.ColF - startCol;
             double dist = Math.Sqrt(dr * dr + dc * dc);
@@ -2376,13 +2376,13 @@ namespace GeneGearSim.Canonical
             {
                 if (!e.Alive) continue;
                 if (Math.Abs(e.Row - u.Row) > halfRows) continue;
-                double gap = e.ColF - (u.Col + 0.5);
+                double gap = e.ColF - (u.Col);
                 if (gap < -0.3 || gap > u.Range) continue;
                 candidates.Add(e);
             }
             candidates.Sort((a, b) =>
             {
-                double ga = a.ColF - (u.Col + 0.5), gb = b.ColF - (u.Col + 0.5);
+                double ga = a.ColF - (u.Col), gb = b.ColF - (u.Col);
                 int cmp = ga.CompareTo(gb);
                 return cmp != 0 ? cmp : a.Id.CompareTo(b.Id);
             });
@@ -3246,8 +3246,8 @@ namespace GeneGearSim.Canonical
                         {
                             if (!e.Alive) continue;
                             double t;
-                            if (PointSegmentDistance(e.Row, e.ColF, na.Row, na.Col + 0.5,
-                                nb.Row, nb.Col + 0.5, out t) > 0.38) continue;
+                            if (PointSegmentDistance(e.Row, e.ColF, na.Row, na.Col,
+                                nb.Row, nb.Col, out t) > 0.38) continue;
                             DamageEnemy(e, (na.Def.BeamDamage > 0 ? na.Def.BeamDamage : 10));
                         }
                     }

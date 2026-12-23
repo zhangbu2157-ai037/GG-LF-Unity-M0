@@ -227,6 +227,12 @@ still drives unconverted protocols; the Web-rule engine lives in
    the title text field keeps the previous valid name when a collision is
    typed. Empty names still fall back to 守备者 0N.
 - Unity EditMode suite: 71 tests, all green (legacy + canonical).
+- **Title progress build check**: rebuilt the native player after profile
+   names, wave records and corruption overlays. In a 1920×1080 title capture
+   (test failures 3/5/1/0 restored afterward), the four seat glyphs showed
+   proportional red tint/cracks, the editable profile field and 01/02/03 slot
+   buttons were present, and all four faction cards rendered their progress
+   readouts. Build exited 0, player exited 0.
 - **Radiance trooper waves**: `ark_rad` now selects the nearest enemy in its
    circular range and spawns a wave anchored at cast time: starts radius 0.5,
    grows 2.0 cells/s to range, damage ticks every 0.25s and each enemy is hit

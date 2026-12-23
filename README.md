@@ -1,21 +1,61 @@
-# GG-LF-Unity-M0
+# GG-LF-Unity-M0 — native Unity C# port
 
-《基因齿轮：草坪碎片》Unity 塔防最小闭环（M0）：共生协议先行。
+Native Unity C# port of the Web game **《基因齿轮：草坪碎片》 / GG-LF**.
+The canonical port lives in `Assets/Sim/Canonical/CanonicalSimulation.cs` and
+is driven by the IMGUI runtime client in `Assets/Game/GameBootstrap*.cs`.
+The original Web checkout (`D:\GG-LF`) is used as the read-only reference; no
+WebView, embedded browser or runtime dependency on the Web game is used.
 
-完整路线图见 [docs/ROADMAP.md](docs/ROADMAP.md)（M0–M5 里程碑、玩法创新、叙事与助手设计）。
+## Current state
 
-## 闭环
-进关（实验室【协议理解】共生 6 波）→ 部署卡牌 → 能量/冷却 → 波次战斗 → 每波改造零件掉落与装配（1G1M）→ 胜负结算 → 存档解锁下一关 → 再进关。
+The port is **not yet parity-complete**. See:
 
-## 内容
-- 卡牌：光合增幅器、芽孢射手、实木壁垒、净化粉末（占位美术，正式美术全部重新设计，见路线图 §3.6）。
-- 敌人：朊粒幂虫（死亡留灰腐）、噬脑病毒（食脑继承改造）、齿轮宿主（高质量精英、双段继承）。
-- 模拟：`Assets/Sim` 纯 C#、固定 tick 10 Hz、确定性种子、命令队列与回放；不依赖 UnityEngine。
-- 表现：`Assets/Game` 占位 IMGUI 棋盘，表现层不改模拟结果。
-- 存档：PlayerPrefs JSON（解锁波次/通关记录）。
+- [docs/PORT-STATUS.md](docs/PORT-STATUS.md) — current audit, verified facts and remaining gaps.
+- [docs/PORT-PROGRESS.md](docs/PORT-PROGRESS.md) — feature-by-feature iteration log.
 
-## 运行
-Unity 2022.3 LTS 打开本目录，打开 `Assets/Scenes/Main.unity` 运行。选卡后点格子部署；波次自动推进；每波结束获得 3 个改造零件，点选零件再点单位装配。
+Implemented so far: all 40 cards and 8 enemies, 10 campaign waves, Chaos
+endless waves, mods/warehouse/bench, Arkfall and Observer core rules, saved
+runs, procedural audio, glyph atlas, two-column card grid, inspector, HUD,
+projectiles and damage floaters. The last verified EditMode run was
+**66/66 passing**. A player build was run at 1920×1080 and exited 0.
 
-## 无头验证
-`Tools/Headless` 为纯 C# 控制台工程（链接 Sim 源码）：确定性回放、闭环自动对局、胜负与解锁断言。
+Remaining work is listed in the status audit: named multi-profile saves and
+corruption title, codex sandbox, corner-path movement and unified acceleration
+fields, some Arkfall/Observer edge rules, more combat/UI art and an automated
+real-combat clear proof.
+
+## Run
+
+Open this directory with Unity 2022.3 LTS (or a compatible newer editor),
+open `Assets/Scenes/Main.unity`, and press Play. The title screen starts the
+canonical engine for all four protocols. Pick a card, deploy on the diamond
+board, then use **提前开战 / Enter** when ready.
+
+Controls: left click deploys/selects; right click cancels the current
+selection; **1–6** pick a card; **Enter** starts the wave early; **Space**
+pauses; **F** cycles speed; **M** toggles sound.
+
+Progress is saved to `Application.persistentDataPath/gglf_canonical_slot1.json`
+(autosave after wave clears and at a terminal result). Win/fail/best counters
+live in PlayerPrefs (`gg_progress_*`); Chaos is unlocked after one win with
+each of plant, human and third.
+
+## Verify
+
+Unity EditMode tests (legacy sim tests plus the canonical suite):
+
+```
+Unity.exe -batchmode -runTests -testPlatform EditMode -projectPath <repo> `
+  -testResults <result.xml> -logFile <log> -nographics
+```
+
+The last full suite was 66 tests, all green. The Web differential formation
+probe is in [Tools/Parity/README.md](Tools/Parity/README.md); the Web data
+extractor is under `Tools/Data` and generated card/enemy/mod data is in
+`Assets/Sim/GameData.cs`.
+
+## Legacy M0
+
+The earlier M0 legacy simulation (`Assets/Sim/Simulation.cs`) is still kept
+for its old tests; title starts and the canonical path use
+`CanonicalSimulation`. Older design notes remain under `docs/`.

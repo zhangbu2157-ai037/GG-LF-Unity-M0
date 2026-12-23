@@ -416,7 +416,12 @@ still drives unconverted protocols; the Web-rule engine lives in
    were then accepted. The first shortfall at t=41.84s was actually a timing
    boundary: Web had cleared wave1 at 41.5s (cleared=1, 1 kill), while native
    was still in wave1 with the same 19 units and 1 kill (cleared=0), and so
-   had not received the clear reward yet. A retry-until-available variant
+   had not received the clear reward yet. Snapshot at 41.8s: both sides had
+   identical composition (3 amp, 3 converter, 1 rooter, 8 sprout, 2
+   spore_reclaimer, 2 wood_wall; maxHP 21700); native HP was 21689 vs Web
+   21692, and energy 29.64 vs 57 — the ~27 energy gap matches the missing
+   wave-clear reward. No unit-stat/economy mismatch is visible here. A
+   retry-until-available variant
    consumed all 975 actions but diverged further at t=192.32 on a benchDeploy
    root-coverage rejection. These replays remain non-canonical diagnostics,
    not a normal-economy native proof or a test.

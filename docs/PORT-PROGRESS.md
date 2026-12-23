@@ -377,7 +377,15 @@ still drives unconverted protocols; the Web-rule engine lives in
    waves, economy, motes or rot spread. Tests cover neutral terrain, rejection
    of non-unit cards and real combat damage over 60 sandbox ticks. The codex
    observation log/report and UI rendering are not ported yet.
-- Unity EditMode suite: 95 tests, all green (legacy + canonical).
+- **Real-combat ten-wave victory proof**: with energy set to 1e9, the plant
+   fill policy (initial 7 walls + 35 multi-shooters, then filling new rows
+   with multi-shooters after 9/11-row expansion) now clears all 10 waves by
+   real combat: native Won, 525 kills, 0 leaks, core 220, 78 units, 11 rows,
+   guard 6815. The same JS policy on Web also wins (guard 6835, same outcome),
+   leaving a 20-tick timing delta. This proves wave-10 combat completion; it
+   is not a normal-economy balance proof (the still-losing low-energy bot
+   loses wave 8 on both engines).
+- Unity EditMode suite: 96 tests, all green (legacy + canonical).
 - **Latest player launch sanity**: rebuilt the native player with the
    mixed-tech instability, blocked-time hunger, immune-reality, rewind-charm
    and per-source shield changes (0 compile errors). The player stayed alive on

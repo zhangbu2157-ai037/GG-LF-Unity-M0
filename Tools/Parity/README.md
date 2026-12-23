@@ -18,3 +18,14 @@ wave 8 with `cleared=7`, `kills=153`, `leaks=15`, `core=0` (`guard=10780` vs
 Web `guard=10741`; 39-tick gate gap after the anchor/spatial corrections).
 This confirms that the apparent bot loss is shared by the
 Web balance, not a port regression.
+
+## Fill-policy win probe
+
+`web_fill_win_probe.mjs` reproduces the infinite-energy plant fill policy
+used by the native real-combat win test. With seed 123: phase=won, wave=10,
+cleared=10, core=220, kills=525, leaks=0, units=78, rows=11, guard=6835.
+Native equivalent wins in 6815 ticks (guard difference 20). Run:
+
+```
+$env:GG_LF_ROOT='D:\GG-LF'; node Tools\Parity\web_fill_win_probe.mjs
+```

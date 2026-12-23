@@ -8,7 +8,7 @@ with "Web parity".
 
 ## Verified in this iteration
 
-- **Unity EditMode suite: 95/95 passing** (re-run after the headless-sandbox tests;
+- **Unity EditMode suite: 96/96 passing** (re-run after the real-combat victory test;
   see `docs/PORT-PROGRESS.md` for the feature-by-feature history).
 - **Native player build**: 0 compile errors; ran at 1920×1080; exit code 0.
   A combat screenshot showed: selected-unit detail card, 03 live hostiles,
@@ -80,9 +80,10 @@ with "Web parity".
    separately ported.
 5. **UI fidelity**: many overlays/settings/end-screen variants, codex art,
    damage-type hit FX, exact typography/layout and animations are simplified.
-6. **Validation**: no successful automated real-combat clear through wave 10
-   yet (the simple bot loses at wave 8 on both Web and native), and no
-   verified human/release playthrough against the Web reference.
+6. **Validation**: the scripted infinite-energy fill policy now clears all ten
+   waves by real combat on native (Won, 525 kills, 0 leaks, core 220) and on
+   Web (guard 6835 vs native 6815). The low-energy bot still loses at wave 8
+   on both; no verified normal-economy release playthrough against Web yet.
 7. **Score parity**: all terms of Web `scoreGame` now have native counters —
    energyCollected via clickable/hover motes (×0.35), weakened via the public
    `WeakenEnemy` operation (×8), plus the earlier kill/elite/inherit/mod/part/

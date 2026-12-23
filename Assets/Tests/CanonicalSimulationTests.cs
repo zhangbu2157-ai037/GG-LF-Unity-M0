@@ -1811,4 +1811,41 @@ public sealed class CanonicalSimulationTests
         Assert.AreEqual(0, sb.WaveIndex);
         Assert.AreEqual(1e6, sb.Core, 1e-9);
     }
+
+    [Test]
+    public void InfiniteEnergyFillPolicyWinsAllTenWavesByRealCombat()
+    {
+        var s = new CanonicalSimulation("plant", 123u);
+        s.Energy = 1e9;
+        s.GrowRoots(3, 3, 40);
+        bool Place(string id, int r, int c)
+        {
+            var slot = s.Cards.First(x => x.DefId == id);
+            slot.Cooldown = 0;
+            return s.TryDeploy(id, r, c);
+        }
+        Place("sym_amp", 0, 0); Place("sym_converter", 0, 1); Place("sym_rooter", 0, 2); Place("sym_core", 2, 0);
+        for (int r = 0; r < s.Rows; r++) if (s.UnitAtCell(r, 6) == null) Place("wood_wall", r, 6);
+        for (int r = 0; r < s.Rows; r++) for (int c = 0; c < 7; c++)
+            if (s.UnitAtCell(r, c) == null) Place("multi_shooter", r, c);
+        int guard = 0, filledRows = s.Rows;
+        while (s.Phase != SimPhase.Won && s.Phase != SimPhase.Lost && guard < 120000)
+        {
+            s.Update(0.05); guard++;
+            if (s.Phase == SimPhase.Prep && s.Rows > filledRows)
+            {
+                for (int r = 0; r < s.Rows; r++) for (int c = 0; c < 7; c++)
+                    if (s.UnitAtCell(r, c) == null) Place("multi_shooter", r, c);
+                filledRows = s.Rows;
+            }
+        }
+        Assert.AreEqual(SimPhase.Won, s.Phase);
+        Assert.AreEqual(10, s.ClearedWave);
+        Assert.AreEqual(525, s.StatKills);
+        Assert.AreEqual(0, s.StatLeaks);
+        Assert.AreEqual(220.0, s.Core, 1e-9);
+        Assert.AreEqual(11, s.Rows);
+        Assert.AreEqual(78, s.Units.Count);
+        Assert.Less(guard, 7000);
+    }
 }

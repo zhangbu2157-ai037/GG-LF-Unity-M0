@@ -1,0 +1,81 @@
+# GG-LF native Unity port — status audit (end of round 38)
+
+Head commit: `6671cb2` (plus this audit commit). Target project:
+`D:\GG-LF-Unity\GG-LF-Unity-M0`. The objective is **not complete**; the goal
+remains active. This file records what can be relied on now and what is still
+missing, so the next iteration does not confuse "implemented approximation"
+with "Web parity".
+
+## Verified in this iteration
+
+- **Unity EditMode suite: 66/66 passing** (`TestResults.xml` from the last full
+  run; see `docs/PORT-PROGRESS.md` for the feature-by-feature history).
+- **Native player build**: 0 compile errors; ran at 1920×1080; exit code 0.
+  A combat screenshot showed: selected-unit detail card, 03 live hostiles,
+  a projectile dot, `-36` damage floaters, top-right/bottom-right HUD panels.
+- **Web differential combat probe** (`Tools/Parity/web_multi_formation_probe.mjs`):
+  the same full-root 7-wall / 35-multi-shooter formation loses at wave 8 on
+  both engines, with cleared=7, kills=153, leaks=15, core=0 (seed 123).
+- **Campaign spawning smoke**: actual `StartWave` seven-pulse queues were
+  driven through all ten waves; they empty, board grows 7→9→11 and Phase
+  becomes Won at ClearedWave 10 (enemies are killed by the test each tick;
+  this is not a real-combat win proof).
+- Web `tests/game.test.js` was used as the behavioural reference while porting
+  individual rules; all 12 original card data records and 8 enemies are
+  generated from Web data by `Tools/Data/extract_game_data.mjs`.
+
+## Implemented in the canonical native engine
+
+- All 40 cards across plant / Arkfall / Observer / Chaos; 8 enemies; 6 mods;
+  10 campaign waves; Chaos endless formulas, board growth and 1,000-enemy
+  scaling; exact protocol costs/cooldowns/prerequisites and live board checks.
+- Plant economy, synergy, converter/amp/root/core, clean-lawn bonuses, root
+  growth, spores, weavers, traps, reclaim/rot, multi-head shooter queue parity.
+- Waves 1–10 spawn pulses, rewards, early start, mod/gear drops, elite
+  schedules, inheritance, corpses & excision, warehouse cap.
+- Arkfall economy/E levels, guards/shield aura, barrage/heal, infantry/sniper,
+  wall/gate, radiance waves, radiation-trooper E2+ rot purge, shieldman/arc.
+- Observer accumulators/nodes/beams, curvature drain & EMP shapes, gravity
+  controller / lens baseline, EMP shock field, observer stances, chrono rewind
+  & graveyard revives, continuous spatial-observer row drift with PosRow/DriftRow.
+- Chaos infinite energy, zero cost rules, singularity device, collector cap,
+  observer activation field, EMP activation, endless waves & board sizes.
+- Procedural audio (26 cues + ambient), select/deny UI feedback, mute.
+- Versioned JSON save/continue incl. RNG, board, cards, units/bench, enemies,
+  projectiles, pending shots, rot/corpses, warehouse, waves and accumulated
+  stats; best score, per-faction win/fail counts and Chaos unlock in PlayerPrefs.
+- IMGUI rendering: diamond board, glyph atlas tokens, two-column card tiles,
+  bench with recall/redeploy, battle log, wave banner, inspector with bars and
+  curvature slider, bottom-right hostile signals, enemy lane projection,
+  live projectile dots and enemy/unit damage floaters.
+- Move orders for mobile human units with legality checks, duration formula and
+  visual slide. It is a destination slide, not Web's corner-by-corner path.
+
+## Known gaps (must not be called "near-indistinguishable" yet)
+
+1. **Profiles & corruption**: Web has named multiple 守备者 saves (separate
+   runs, records, scores), per-faction best/wave records and failure-driven
+   corruption cracks on the title glyphs. Native has only one save slot plus
+   global win/fail/best PlayerPrefs counters.
+2. **Sandbox/codex**: Web's codex arena (`createSandbox`/`stepSandbox`) and its
+   observation report/UI are not ported.
+3. **Movement / fields**: no step-corner path following or mid-walk rerouting;
+   gravity controller/lens still use direct col pull rather than the Web's
+   unified bilinear acceleration field; spatial envelopes are approximate.
+4. **Remaining rule edges**: shield-source caps and corruption/rot interaction
+   edge cases; full spatial attack envelopes; any mechanics only covered by
+   Web tests not yet separately ported.
+5. **UI fidelity**: many overlays/settings/end-screen variants, codex art,
+   damage-type hit FX, exact typography/layout and animations are simplified.
+6. **Validation**: no successful automated real-combat clear through wave 10
+   yet (the simple bot loses at wave 8 on both Web and native), and no
+   verified human/release playthrough against the Web reference.
+7. **Score parity**: the formula omits not-yet-tracked terms (energyCollected,
+   weakened, etc.); it is not a complete `scoreGame` port.
+
+## Recommended next order
+
+1. Named multi-profile saves + per-profile records; corruption title visuals.
+2. Finish remaining Arkfall/Observer rule edges; unified acceleration field.
+3. Build a strategy/bot that actually clears wave 10, then add a regression test.
+4. Port codex sandbox/report and finish the missing UI art/overlays.

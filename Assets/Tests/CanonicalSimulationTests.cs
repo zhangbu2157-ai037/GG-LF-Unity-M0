@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
@@ -1123,6 +1124,24 @@ public sealed class CanonicalSimulationTests
                 PlayerPrefs.SetInt("gg_progress_slot2_wins_" + factions[i], savedSlot2[i]);
             PlayerPrefs.Save();
         }
+    }
+
+    [Test]
+    public void EnergyMotesSpawnInPrepAndCollectWithPlantBonusAndScore()
+    {
+        var s = new CanonicalSimulation("plant", 99u);
+        s.Energy = 0;
+        s.PrepRemaining = 100;
+        for (int i = 0; i < 70; i++) s.Update(0.05);
+        Assert.GreaterOrEqual(s.Motes.Count, 1);
+        var mote = s.Motes[s.Motes.Count - 1];
+        double expected = Math.Round(mote.Value * 1.35);
+        int beforeScore = s.Score;
+        double beforeEnergy = s.Energy;
+        Assert.IsTrue(s.CollectMote(mote.Id));
+        Assert.AreEqual(expected, s.Energy - beforeEnergy, 1e-9);
+        Assert.AreEqual((int)expected, s.StatEnergyCollected);
+        Assert.Greater(s.Score, beforeScore);
     }
 
     [Test]

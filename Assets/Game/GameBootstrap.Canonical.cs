@@ -476,6 +476,23 @@ public sealed partial class GameBootstrap
             Circle(px, py, 15, new Color(pc.r, pc.g, pc.b, .28f));
             Circle(px, py, 7, Color.Lerp(pc, Color.white, .65f));
         }
+        for (int i = canon.Motes.Count - 1; i >= 0; i--)
+        {
+            var m = canon.Motes[i];
+            float mx = boardCx + (float)(m.ColF - m.Row) * cellW * 0.5f;
+            float my = topY + (float)(m.Row + m.ColF + 1) * cellH * 0.5f;
+            float pulse = .5f + .5f * (float)Math.Sin(canon.Time * 4.5 + m.Phase);
+            Circle(mx, my, 20f + pulse * 4f, new Color(.57f, .93f, .50f, .12f + pulse * .08f));
+            Circle(mx, my, 11f + pulse, new Color(.66f, .96f, .55f, .95f));
+            GUI.Label(new Rect(mx - 14f, my - 14f, 28f, 24f), "✦",
+                Center(Sized(GglfUi.Label, 16), new Color(.04f, .20f, .08f, 1f)));
+            if (GUI.Button(new Rect(mx - 20f, my - 20f, 40f, 40f), "", GUIStyle.none))
+            {
+                double gain = (canon.FactionId == "plant" || canon.FactionId == "chaos")
+                    ? Math.Round(m.Value * 1.35) : m.Value;
+                if (canon.CollectMote(m.Id)) feed.Add("能量孢 +" + gain.ToString("0") + " 能量");
+            }
+        }
         foreach (var f in canonFloaters)
         {
             float rise = Mathf.Clamp01(1f - f.Life / f.MaxLife);
@@ -491,6 +508,7 @@ public sealed partial class GameBootstrap
     private void HandleCanonicalCellClick(int row, int col)
     {
         if (paused || showHelp || !CanonPlaying(canon.Phase)) return;
+        if (TryCollectMoteAt(row, col)) return;
         if (canonRecallMode)
         {
             var unit = canon.UnitAtCell(row, col);
@@ -551,6 +569,23 @@ public sealed partial class GameBootstrap
             return;
         }
         if (canon.TryExciseCorpseAt(row, col)) { feed.Add("切除残骸 @ " + (row + 1) + "," + (col + 1)); canonInspected = null; }
+    }
+
+    private bool TryCollectMoteAt(int row, int col)
+    {
+        for (int i = 0; i < canon.Motes.Count; i++)
+        {
+            var m = canon.Motes[i];
+            if (m.Row != row || Math.Abs(m.ColF - col) > .78) continue;
+            double gain = (canon.FactionId == "plant" || canon.FactionId == "chaos")
+                ? Math.Round(m.Value * 1.35) : m.Value;
+            if (canon.CollectMote(m.Id))
+            {
+                feed.Add("能量孢 +" + gain.ToString("0") + " 能量");
+                return true;
+            }
+        }
+        return false;
     }
 
     private void DrawCanonicalRail(float W, float H)

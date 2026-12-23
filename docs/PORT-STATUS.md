@@ -8,7 +8,7 @@ with "Web parity".
 
 ## Verified in this iteration
 
-- **Unity EditMode suite: 67/67 passing** (`TestResults.xml` from the last full
+- **Unity EditMode suite: 68/68 passing** (`TestResults.xml` from the last full
   run; see `docs/PORT-PROGRESS.md` for the feature-by-feature history).
 - **Native player build**: 0 compile errors; ran at 1920×1080; exit code 0.
   A combat screenshot showed: selected-unit detail card, 03 live hostiles,
@@ -71,8 +71,9 @@ with "Web parity".
 6. **Validation**: no successful automated real-combat clear through wave 10
    yet (the simple bot loses at wave 8 on both Web and native), and no
    verified human/release playthrough against the Web reference.
-7. **Score parity**: the formula omits not-yet-tracked terms (energyCollected,
-   weakened, etc.); it is not a complete `scoreGame` port.
+7. **Score parity**: energyCollected is now tracked via clickable energy motes
+   and included at ×0.35; remaining omitted terms (weakened, etc.) mean this is
+   still not a complete `scoreGame` port.
 
 ## Recommended next order
 

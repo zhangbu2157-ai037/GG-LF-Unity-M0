@@ -205,7 +205,13 @@ still drives unconverted protocols; the Web-rule engine lives in
    and the native engine: both lose at wave 8 with cleared 7, kills 153,
    leaks 15, core 0 (native guard 10607 ticks vs Web 10741). This confirms that
    the bot's wave-8 loss is shared Web balance, not a Unity regression.
-- Unity EditMode suite: 67 tests, all green (legacy + canonical).
+- **Energy motes**: dedicated deterministic mote RNG stream spawns one every
+   4.6–6.8s while in prep/wave (max 3, 10s life, 18% chance value 32 else 22)
+   at a random row/colF; clicking the rendered glowing ✦ banks it. Plant/Chaos
+   ×1.35 (rounded), adds to Energy and `StatEnergyCollected`, and the Web score
+   now includes `energyCollected ×0.35`. Motes, timer, RNG state and stat are
+   saved/restored. Hover-to-auto-collect from the Web is not ported yet.
+- Unity EditMode suite: 68 tests, all green (legacy + canonical).
 - **Radiance trooper waves**: `ark_rad` now selects the nearest enemy in its
    circular range and spawns a wave anchored at cast time: starts radius 0.5,
    grows 2.0 cells/s to range, damage ticks every 0.25s and each enemy is hit

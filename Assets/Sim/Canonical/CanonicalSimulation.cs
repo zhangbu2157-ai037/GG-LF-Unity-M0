@@ -165,6 +165,12 @@ namespace GeneGearSim.Canonical
         public readonly HashSet<int> Hit = new HashSet<int>();
     }
 
+    public sealed class CanonicalMote
+    {
+        public int Id, Row;
+        public double ColF, Life, MaxLife, Phase, Value;
+    }
+
     public sealed class ObserverActivationField
     {
         public int Row, Col;
@@ -258,6 +264,9 @@ namespace GeneGearSim.Canonical
         public bool EnergyBrownout;
         public int PrionTotal;
         public double PrionTimer = 5;
+        public readonly List<CanonicalMote> Motes = new List<CanonicalMote>();
+        public double MoteTimer = 3.4;
+        public uint MoteRngState = 0xA341316Cu;
         public double SpawnTimer;
         public double SpawnPulseWait;
         public int SpawnPulseSize;
@@ -272,6 +281,7 @@ namespace GeneGearSim.Canonical
         public string LastError = "";
         public int StatKills, StatElites, StatInherited, StatModsInstalled, StatPartsCollected;
         public int StatLeaks, StatPrionsCleared, StatVinesPurged, StatWavesCleared;
+        public int StatEnergyCollected;
 
         public int Score
         {
@@ -280,6 +290,7 @@ namespace GeneGearSim.Canonical
                 double score = StatKills * 12 + StatElites * 60 + StatInherited * 35
                     + StatModsInstalled * 40 + StatPartsCollected * 8 + Core * 3
                     + StatPrionsCleared * 6 + StatVinesPurged * 10 - StatLeaks * 20
+                    + StatEnergyCollected * 0.35
                     + (Endless ? StatWavesCleared * 90 : 0);
                 return Math.Max(0, (int)Math.Round(score));
             }
@@ -313,6 +324,19 @@ namespace GeneGearSim.Canonical
             {
                 RngState += 0x6D2B79F5u;
                 uint t = RngState;
+                t = (t ^ (t >> 15)) * (t | 1u);
+                t ^= t + (t ^ (t >> 7)) * (t | 61u);
+                t ^= t >> 14;
+                return t / 4294967296.0;
+            }
+        }
+
+        private double NextMoteRand()
+        {
+            unchecked
+            {
+                MoteRngState += 0x6D2B79F5u;
+                uint t = MoteRngState;
                 t = (t ^ (t >> 15)) * (t | 1u);
                 t ^= t + (t ^ (t >> 7)) * (t | 61u);
                 t ^= t >> 14;
@@ -1335,6 +1359,47 @@ namespace GeneGearSim.Canonical
 
         public int PrionCapacity { get { return 28 + 6 * Math.Max(0, Rows - 7); } }
 
+        private void UpdateMotes(double step)
+        {
+            MoteTimer -= step;
+            if (MoteTimer <= 0 && Motes.Count < 3
+                && (Phase == SimPhase.Prep || Phase == SimPhase.Wave))
+            {
+                MoteTimer = 4.6 + NextMoteRand() * 2.2;
+                int row = Math.Min(Rows - 1, (int)Math.Floor(NextMoteRand() * Rows));
+                double colF = 1.2 + NextMoteRand() * Math.Max(.6, Cols - 2.4);
+                double phase = NextMoteRand() * Math.PI * 2;
+                double value = NextMoteRand() < .18 ? 32 : 22;
+                Motes.Add(new CanonicalMote
+                {
+                    Id = NextEntityId++, Row = row, ColF = colF,
+                    Life = 10, MaxLife = 10, Phase = phase, Value = value
+                });
+            }
+            for (int i = Motes.Count - 1; i >= 0; i--)
+            {
+                Motes[i].Life -= step;
+                if (Motes[i].Life <= 0) Motes.RemoveAt(i);
+            }
+        }
+
+        public bool CollectMote(int id)
+        {
+            for (int i = 0; i < Motes.Count; i++)
+            {
+                if (Motes[i].Id != id) continue;
+                double value = FactionHas("plant") ? Math.Round(Motes[i].Value * 1.35) : Motes[i].Value;
+                Energy += value;
+                StatEnergyCollected += (int)Math.Round(value);
+                Motes.RemoveAt(i);
+                EmitSound("collect");
+                LastError = "";
+                return true;
+            }
+            LastError = "能量孢已经消散";
+            return false;
+        }
+
         private void UpdatePrions(double step)
         {
             PrionTimer -= step;
@@ -1531,6 +1596,7 @@ namespace GeneGearSim.Canonical
             }
             UpdateEnergySupply(step);
             UpdateEconomy(step);
+            UpdateMotes(step);
             UpdatePrions(step);
             foreach (var slot in Cards) if (slot.Cooldown > 0) slot.Cooldown = Math.Max(0, slot.Cooldown - step);
             if (Phase == SimPhase.Wave) UpdateSpawns(step);

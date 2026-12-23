@@ -77,6 +77,13 @@ public sealed class SaveProjectile
 }
 
 [Serializable]
+public sealed class SaveMote
+{
+    public int id, row;
+    public double colF, life, maxLife, phase, value;
+}
+
+[Serializable]
 public sealed class SavePendingShot
 {
     public int unitId, targetId;
@@ -140,10 +147,13 @@ public sealed class CanonicalSaveData
     public double time, prepRemaining, prepDuration, energy, core, coreMax, waveHpMul, waveDmgMul;
     public int waveIndex, clearedWave, prionTotal, solarChain, nextEntityId;
     public double prionTimer, solarLastAt;
+    public double moteTimer;
+    public long moteRngState;
     public bool energyBrownout;
     public int warehouseCap, benchesCap;
     public int statKills, statElites, statInherited, statModsInstalled, statPartsCollected;
     public int statLeaks, statPrionsCleared, statVinesPurged, statWavesCleared;
+    public int statEnergyCollected;
     public List<string> warehouse = new List<string>();
     public List<SaveCardSlot> cards = new List<SaveCardSlot>();
     public List<SaveWebCell> cells = new List<SaveWebCell>();
@@ -151,6 +161,7 @@ public sealed class CanonicalSaveData
     public List<SaveUnit> bench = new List<SaveUnit>();
     public List<SaveEnemy> enemies = new List<SaveEnemy>();
     public List<SaveProjectile> projectiles = new List<SaveProjectile>();
+    public List<SaveMote> motes = new List<SaveMote>();
     public List<SavePendingShot> pendingShots = new List<SavePendingShot>();
     public List<SaveAcidCell> acidCells = new List<SaveAcidCell>();
     public List<SaveCorpse> corpses = new List<SaveCorpse>();
@@ -223,17 +234,22 @@ public static class CanonicalSaveSystem
             clearedWave = s.ClearedWave, prionTotal = s.PrionTotal, solarChain = s.SolarChain,
             nextEntityId = s.NextEntityId, prionTimer = s.PrionTimer, solarLastAt = s.SolarLastAt,
             energyBrownout = s.EnergyBrownout, warehouseCap = s.WarehouseCap, benchesCap = s.BenchCap,
+            moteTimer = s.MoteTimer, moteRngState = s.MoteRngState,
             spawnPulseSize = s.SpawnPulseSize, spawnDone = s.SpawnDone, spawnTotal = s.SpawnTotal,
             spawnTimer = s.SpawnTimer, spawnPulseWait = s.SpawnPulseWait
             , statKills = s.StatKills, statElites = s.StatElites, statInherited = s.StatInherited,
             statModsInstalled = s.StatModsInstalled, statPartsCollected = s.StatPartsCollected,
             statLeaks = s.StatLeaks, statPrionsCleared = s.StatPrionsCleared,
             statVinesPurged = s.StatVinesPurged, statWavesCleared = s.StatWavesCleared
+            , statEnergyCollected = s.StatEnergyCollected
         };
         d.warehouse.AddRange(s.Warehouse);
         d.spawnBatches.AddRange(s.SpawnBatches);
         d.spawnPulseIds.AddRange(s.SpawnPulseIds);
         foreach (var c in s.Cards) d.cards.Add(new SaveCardSlot { id = c.DefId, cooldown = c.Cooldown });
+        foreach (var m in s.Motes)
+            d.motes.Add(new SaveMote { id = m.Id, row = m.Row, colF = m.ColF, life = m.Life,
+                maxLife = m.MaxLife, phase = m.Phase, value = m.Value });
         for (int r = 0; r < s.Rows; r++)
             for (int c = 0; c < s.Cols; c++)
             {
@@ -360,11 +376,18 @@ public static class CanonicalSaveSystem
         s.WaveIndex = d.waveIndex; s.ClearedWave = d.clearedWave; s.PrionTotal = d.prionTotal;
         s.SolarChain = d.solarChain; s.SolarLastAt = d.solarLastAt; s.EnergyBrownout = d.energyBrownout;
         s.PrionTimer = d.prionTimer; s.WarehouseCap = d.warehouseCap; s.BenchCap = d.benchesCap;
+        s.MoteTimer = d.moteTimer; s.MoteRngState = unchecked((uint)d.moteRngState);
         s.RngState = unchecked((uint)d.rngState); s.NextEntityId = d.nextEntityId;
         s.StatKills = d.statKills; s.StatElites = d.statElites; s.StatInherited = d.statInherited;
         s.StatModsInstalled = d.statModsInstalled; s.StatPartsCollected = d.statPartsCollected;
         s.StatLeaks = d.statLeaks; s.StatPrionsCleared = d.statPrionsCleared;
         s.StatVinesPurged = d.statVinesPurged; s.StatWavesCleared = d.statWavesCleared;
+        s.StatEnergyCollected = d.statEnergyCollected;
+        s.Motes.Clear();
+        if (d.motes != null)
+            foreach (var m in d.motes)
+                s.Motes.Add(new CanonicalMote { Id = m.id, Row = m.row, ColF = m.colF, Life = m.life,
+                    MaxLife = m.maxLife, Phase = m.phase, Value = m.value });
         s.Warehouse.Clear();
         if (d.warehouse != null) s.Warehouse.AddRange(d.warehouse);
         s.SoundEvents.Clear();

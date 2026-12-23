@@ -235,7 +235,11 @@ still drives unconverted protocols; the Web-rule engine lives in
    rejects names already used by another slot (case-insensitive, trimmed);
    the title text field keeps the previous valid name when a collision is
    typed. Empty names still fall back to 守备者 0N.
-- Unity EditMode suite: 72 tests, all green (legacy + canonical).
+- **Expansion shift coverage**: board expansion now also translates live
+   energy motes, queued SpawnEntry rows, in-flight move origins and active
+   radiance-wave anchors; enemy history rows shift too for chrono rewind.
+   Two new tests cover mote/queue and move-origin/history shifts.
+- Unity EditMode suite: 74 tests, all green (legacy + canonical).
 - **Title progress build check**: rebuilt the native player after profile
    names, wave records and corruption overlays. In a 1920×1080 title capture
    (test failures 3/5/1/0 restored afterward), the four seat glyphs showed

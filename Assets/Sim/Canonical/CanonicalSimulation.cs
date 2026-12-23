@@ -3405,9 +3405,20 @@ namespace GeneGearSim.Canonical
                 }
             Cells = next;
             Rows = Cols = newSize;
-            foreach (var u in Units) { u.Row += offset; u.Col += offset; }
-            foreach (var e in Enemies) { e.Row += offset; e.PosRow += offset; e.ColF += offset; }
+            foreach (var u in Units)
+            {
+                u.Row += offset; u.Col += offset;
+                u.MoveFromRow += offset; u.MoveFromCol += offset;
+                foreach (var wave in u.RadWaves) { wave.Row += offset; wave.Col += offset; }
+            }
+            foreach (var e in Enemies)
+            {
+                e.Row += offset; e.PosRow += offset; e.ColF += offset;
+                foreach (var h in e.History) h.Row += offset;
+            }
             foreach (var p in Projectiles) { p.Row += offset; p.RowF += offset; }
+            foreach (var mote in Motes) { mote.Row += offset; mote.ColF += offset; }
+            foreach (var entry in SpawnQueue) entry.Row += offset;
             foreach (var corpse in Corpses) { corpse.Row += offset; corpse.Col += offset; }
             foreach (var acid in AcidCells) { acid.Row += offset; acid.Col += offset; }
             foreach (var lens in GravityLensFields) { lens.Row += offset; lens.Col += offset; }

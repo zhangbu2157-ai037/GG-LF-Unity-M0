@@ -955,6 +955,42 @@ public sealed class CanonicalSimulationTests
     }
 
     [Test]
+    public void ExpandingBoardShiftsMotesAndQueuedSpawnRows()
+    {
+        var s = new CanonicalSimulation("plant", 99u);
+        s.Energy = 0; s.PrepRemaining = 100;
+        for (int i = 0; i < 70; i++) s.Update(0.05);
+        Assert.GreaterOrEqual(s.Motes.Count, 1);
+        var mote = s.Motes[0];
+        int moteRow = mote.Row; double moteCol = mote.ColF;
+        Assert.IsTrue(s.StartWave());
+        int spawnRow = s.SpawnQueue[0].Row;
+        Assert.IsTrue(s.ExpandBoardTo(9));
+        Assert.AreEqual(moteRow + 1, mote.Row);
+        Assert.AreEqual(moteCol + 1, mote.ColF, 1e-9);
+        Assert.AreEqual(spawnRow + 1, s.SpawnQueue[0].Row);
+    }
+
+    [Test]
+    public void ExpandingBoardShiftsInFlightMoveOriginAndEnemyHistoryRows()
+    {
+        var s = HumanBoard();
+        Assert.IsTrue(s.TryDeploy("ark_oil", 2, 2));
+        Assert.IsTrue(s.TryDeploy("ark_infantry", 3, 0));
+        var u = s.UnitAtCell(3, 0);
+        Assert.IsTrue(s.OrderUnitMove(u.Id, 3, 2));
+        var e = s.SpawnEnemyAt("crawler", 4, 4.0, 1000);
+        e.Speed = 0;
+        e.History.Add(new EnemyHistory { T = s.Time, Row = 4, ColF = 4.0 });
+        Assert.IsTrue(s.ExpandBoardTo(9));
+        Assert.AreEqual(4, u.Row); Assert.AreEqual(3, u.Col);
+        Assert.AreEqual(4, u.MoveFromRow); Assert.AreEqual(1, u.MoveFromCol);
+        Assert.AreEqual(5, e.Row); Assert.AreEqual(5.0, e.PosRow, 1e-9);
+        Assert.AreEqual(5.0, e.ColF, 1e-9);
+        Assert.AreEqual(5, e.History[0].Row);
+    }
+
+    [Test]
     public void HumanKillsGrantSixEnergyAndPinnedTargetsTakeBonus()
     {
         var s = HumanBoard();

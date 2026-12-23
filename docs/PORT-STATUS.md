@@ -1,6 +1,6 @@
-# GG-LF native Unity port — status audit (end of round 38)
+# GG-LF native Unity port — status audit (latest refresh, round 78)
 
-Head commit: `b6483cf` (plus this audit refresh). Target project:
+Head commit: `1b00a01` (plus this audit refresh). Target project:
 `D:\GG-LF-Unity\GG-LF-Unity-M0`. The objective is **not complete**; the goal
 remains active. This file records what can be relied on now and what is still
 missing, so the next iteration does not confuse "implemented approximation"
@@ -8,8 +8,8 @@ with "Web parity".
 
 ## Verified in this iteration
 
-- **Unity EditMode suite: 89/89 passing** (`TestResults.xml` from the last full
-  run; see `docs/PORT-PROGRESS.md` for the feature-by-feature history).
+- **Unity EditMode suite: 89/89 passing** (re-run again at the end of round 78;
+  see `docs/PORT-PROGRESS.md` for the feature-by-feature history).
 - **Native player build**: 0 compile errors; ran at 1920×1080; exit code 0.
   A combat screenshot showed: selected-unit detail card, 03 live hostiles,
   a projectile dot, `-36` damage floaters, top-right/bottom-right HUD panels.

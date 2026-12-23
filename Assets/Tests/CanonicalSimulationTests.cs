@@ -439,4 +439,28 @@ public sealed class CanonicalSimulationTests
         Assert.AreEqual(3.0, virus.Regen, 1e-9);
         Assert.AreEqual(378.0, virus.MaxHp, 1e-9);
     }
+
+    [Test]
+    public void WeaverPaintsVinesStrikesAndBanksLifeSpring()
+    {
+        var s = RootedPlantBoard();
+        Assert.IsTrue(s.TryDeploy("sym_amp", 3, 0));
+        Assert.IsTrue(s.TryDeploy("sym_converter", 0, 1));
+        Assert.IsTrue(s.TryDeploy("sym_core", 3, 1));
+        Assert.IsTrue(s.TryDeploy("sym_rooter", 1, 1));
+        Assert.IsTrue(s.TryDeploy("weaver", 1, 2));
+        var weaver = s.UnitAtCell(1, 2);
+        Assert.AreEqual(2, weaver.SynergyLevel);
+        Assert.AreEqual(40.0, weaver.Damage, 1e-9);
+        Assert.IsNotNull(s.Cells[0, 2].VineOwner);
+        var target = s.SpawnEnemyAt("crawler", 0, 2.0, 1000);
+        target.Speed = 0;
+        s.Update(0.05);
+        Assert.AreEqual(960.0, target.Hp, 1e-9);
+        Assert.AreEqual(24.0, weaver.VineSpring, 1e-9);
+        var rooter = s.UnitAtCell(1, 1);
+        rooter.Hp -= 100;
+        s.Update(0.05);
+        Assert.Greater(rooter.Hp, 4920.0);
+    }
 }

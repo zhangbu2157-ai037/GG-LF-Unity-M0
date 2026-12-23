@@ -45,6 +45,7 @@ namespace GeneGearSim.Canonical
         public double BonusCooldown;
         public double SuppressTimer;
         public double Regen;
+        public double VineSpring;
         public bool EnergyActive = true;
         public double CurveDrain;
         public int SynergyLevel;
@@ -72,6 +73,7 @@ namespace GeneGearSim.Canonical
         public CanonicalUnit ExecuteTarget;
         public bool ForgedBirth;
         public double Regen, RotOnDeath;
+        public double VineAttackTimer;
         public double SlowTimer, SlowFactor;
         public double DamageDebuffTimer, DamageDebuff;
         public double StunTimer;
@@ -148,7 +150,7 @@ namespace GeneGearSim.Canonical
         {
             "sym_amp", "sym_converter", "sym_core", "sym_rooter",
             "solar_strike", "purge_spore", "sprout", "wood_wall",
-            "devourer", "multi_shooter", "spore_reclaimer"
+            "devourer", "multi_shooter", "spore_reclaimer", "weaver"
         };
 
         public readonly string FactionId;
@@ -568,7 +570,7 @@ namespace GeneGearSim.Canonical
                 u.AbilityTimer = def.ReclaimInterval > 0 ? def.ReclaimInterval : 4.0;
             double rootRadius = def.RootRadius;
             if (rootRadius > 0) GrowRoots(row, col, rootRadius);
-            if (def.Ability == "sym_rooter")
+            if (def.Ability == "sym_rooter" || def.Ability == "sym_weaver")
             {
                 PaintPlantVines(u);
                 u.VineCooldown = 1.0;
@@ -661,6 +663,8 @@ namespace GeneGearSim.Canonical
         {
             var def = u.Def;
             int radius = Math.Max(0, (int)Math.Round(def.VineRadius > 0 ? def.VineRadius : 2));
+            if (def.VineRadiusMax > radius && def.SynergyMax > 0 && u.SynergyLevel >= (int)def.SynergyMax)
+                radius = (int)Math.Round(def.VineRadiusMax);
             var allowed = new HashSet<string>();
             var seen = new HashSet<string> { u.Row + ":" + u.Col };
             var frontier = new List<int[]> { new[] { u.Row, u.Col } };
@@ -679,6 +683,23 @@ namespace GeneGearSim.Canonical
                         allowed.Add(key);
                     }
                 frontier = next;
+            }
+            int link = (int)Math.Round(def.LinkRadius);
+            if (link > 0)
+            {
+                int[] lr = { 0, 0, 1, 1, 1, -1, -1, -1 };
+                int[] lc = { 1, -1, 0, 1, -1, 0, 1, -1 };
+                for (int d = 0; d < 8; d++)
+                    for (int k = 1; k <= link; k++)
+                    {
+                        int rr = u.Row + lr[d] * k, cc = u.Col + lc[d] * k;
+                        if (!InBounds(rr, cc, Rows, Cols)) break;
+                        var other = UnitAtCell(rr, cc);
+                        if (other == null || other == u) continue;
+                        if (other.Ability != "sym_weaver" && other.Ability != "sym_rooter") continue;
+                        for (int j = 1; j <= k; j++) allowed.Add((u.Row + lr[d] * j) + ":" + (u.Col + lc[d] * j));
+                        break;
+                    }
             }
             for (int r = 0; r < Rows; r++)
                 for (int c = 0; c < Cols; c++)
@@ -993,6 +1014,7 @@ namespace GeneGearSim.Canonical
             UpdatePendingShots(step);
             UpdateEnemies(step);
             UpdateAcidCells(step);
+            UpdateVineNetwork(step);
             UpdateProjectiles(step);
             UpdateCorpses(step);
             ProcessDeaths();
@@ -1026,7 +1048,7 @@ namespace GeneGearSim.Canonical
                     u.Hp = Math.Min(u.MaxHp, u.Hp + cell.VineRegen * step);
                 if (u.Ability == "sym_wall" && Time - u.LastDamagedAt >= (u.Def.RegenDelay > 0 ? u.Def.RegenDelay : 10))
                     u.Hp = Math.Min(u.MaxHp, u.Hp + (u.Def.RegenRate > 0 ? u.Def.RegenRate : 100) * step);
-                if (u.Ability == "sym_rooter")
+                if (u.Ability == "sym_rooter" || u.Ability == "sym_weaver")
                 {
                     u.VineCooldown -= step;
                     if (u.VineCooldown <= 0) { u.VineCooldown = 1.0; PaintPlantVines(u); }
@@ -1505,6 +1527,140 @@ namespace GeneGearSim.Canonical
                     u.Hp -= acid.Dps * step;
                     u.LastDamagedAt = Time;
                 }
+            }
+        }
+
+        private void UpdateVineNetwork(double step)
+        {
+            var weavers = new List<CanonicalUnit>();
+            foreach (var u in Units) if (u.Alive && u.Ability == "sym_weaver") weavers.Add(u);
+            bool anyVine = false;
+            for (int r = 0; r < Rows && !anyVine; r++)
+                for (int c = 0; c < Cols; c++)
+                    if (Cells[r, c].VineOwner != null) { anyVine = true; break; }
+            if (weavers.Count == 0 || !anyVine)
+            {
+                foreach (var e in Enemies) e.VineAttackTimer = 0;
+                return;
+            }
+            int[,] regionOf = new int[Rows, Cols];
+            for (int r = 0; r < Rows; r++) for (int c = 0; c < Cols; c++) regionOf[r, c] = -1;
+            var regions = new List<List<int[]>>();
+            for (int r = 0; r < Rows; r++)
+                for (int c = 0; c < Cols; c++)
+                {
+                    if (Cells[r, c].VineOwner == null || regionOf[r, c] >= 0) continue;
+                    int rid = regions.Count;
+                    var cells = new List<int[]>();
+                    var queue = new Queue<int[]>();
+                    queue.Enqueue(new[] { r, c });
+                    regionOf[r, c] = rid;
+                    while (queue.Count > 0)
+                    {
+                        var cur = queue.Dequeue();
+                        cells.Add(cur);
+                        for (int dr = -1; dr <= 1; dr++)
+                            for (int dc = -1; dc <= 1; dc++)
+                            {
+                                if (dr == 0 && dc == 0) continue;
+                                int rr = cur[0] + dr, cc = cur[1] + dc;
+                                if (!InBounds(rr, cc, Rows, Cols)) continue;
+                                if (Cells[rr, cc].VineOwner == null || regionOf[rr, cc] >= 0) continue;
+                                regionOf[rr, cc] = rid;
+                                queue.Enqueue(new[] { rr, cc });
+                            }
+                    }
+                    regions.Add(cells);
+                }
+            int count = regions.Count;
+            var regionWeavers = new List<CanonicalUnit>[count];
+            for (int i = 0; i < count; i++) regionWeavers[i] = new List<CanonicalUnit>();
+            foreach (var w in weavers)
+            {
+                int rid = regionOf[w.Row, w.Col];
+                if (rid >= 0) regionWeavers[rid].Add(w);
+            }
+            double[] spring = new double[count];
+            double[] cap = new double[count];
+            CanonicalUnit[] holder = new CanonicalUnit[count];
+            for (int rid = 0; rid < count; rid++)
+            {
+                foreach (var w in regionWeavers[rid])
+                {
+                    spring[rid] += w.VineSpring;
+                    w.VineSpring = 0;
+                    if (w.MaxHp > cap[rid]) cap[rid] = w.MaxHp;
+                    if (holder[rid] == null) holder[rid] = w;
+                }
+            }
+            foreach (var e in Enemies)
+            {
+                if (!e.Alive) continue;
+                int rr = e.Row;
+                int cc = Math.Max(0, Math.Min(Cols - 1, (int)Math.Round(e.ColF)));
+                if (!InBounds(rr, cc, Rows, Cols) || regionOf[rr, cc] < 0 || regionWeavers[regionOf[rr, cc]].Count == 0)
+                {
+                    e.VineAttackTimer = 0;
+                    continue;
+                }
+                int rid = regionOf[rr, cc];
+                CanonicalUnit nearest = null;
+                double nearestDistance = double.MaxValue;
+                foreach (var w in regionWeavers[rid])
+                {
+                    double d = Math.Sqrt((w.Row - e.Row) * (w.Row - e.Row) + (w.Col - e.ColF) * (w.Col - e.ColF));
+                    if (d < nearestDistance - 1e-9 || (Math.Abs(d - nearestDistance) <= 1e-9 && nearest != null && w.Id < nearest.Id))
+                    { nearest = w; nearestDistance = d; }
+                }
+                e.VineAttackTimer -= step;
+                if (e.VineAttackTimer > 1e-9) continue;
+                double before = e.Hp;
+                e.Hp -= nearest.Damage;
+                double dealt = Math.Min(nearest.Damage, Math.Max(0, before));
+                if (dealt > 0 && spring[rid] < cap[rid])
+                {
+                    double ratio = Math.Min(1, (nearest.Def.VineSpringRatio > 0 ? nearest.Def.VineSpringRatio : 0.5)
+                        + nearest.Def.SynergySpringRatio * nearest.SynergyLevel);
+                    spring[rid] = Math.Min(cap[rid], spring[rid] + dealt * ratio);
+                }
+                e.VineAttackTimer = AttackDelay(nearest);
+            }
+            for (int rid = 0; rid < count; rid++)
+            {
+                if (spring[rid] <= 1e-9 || regionWeavers[rid].Count == 0) continue;
+                var patients = new List<CanonicalUnit>();
+                foreach (var u in Units)
+                {
+                    if (!u.Alive || u.Hp >= u.MaxHp) continue;
+                    bool onRegion = false;
+                    for (int dr = 0; dr < u.Size && !onRegion; dr++)
+                        for (int dc = 0; dc < u.Size; dc++)
+                        {
+                            int rr = u.Row + dr, cc = u.Col + dc;
+                            if (InBounds(rr, cc, Rows, Cols) && regionOf[rr, cc] == rid) { onRegion = true; break; }
+                        }
+                    if (onRegion) patients.Add(u);
+                }
+                patients.Sort((a, b) =>
+                {
+                    int cmp = (a.Hp / a.MaxHp).CompareTo(b.Hp / b.MaxHp);
+                    if (cmp != 0) return cmp;
+                    cmp = a.MaxHp.CompareTo(b.MaxHp);
+                    return cmp != 0 ? cmp : a.Id.CompareTo(b.Id);
+                });
+                foreach (var ally in patients)
+                {
+                    if (spring[rid] <= 1e-9) break;
+                    double missing = ally.MaxHp - ally.Hp;
+                    if (missing <= 1e-9) continue;
+                    double heal = Math.Min(missing, spring[rid]);
+                    ally.Hp += heal;
+                    spring[rid] -= heal;
+                }
+            }
+            for (int rid = 0; rid < count; rid++)
+            {
+                if (holder[rid] != null) holder[rid].VineSpring = spring[rid];
             }
         }
 

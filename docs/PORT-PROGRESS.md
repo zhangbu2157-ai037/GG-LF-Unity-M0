@@ -18,7 +18,8 @@ still drives the current `GameBootstrap`; the Web-rule engine lives in
 - Solar strike chain cost/damage, purge powder.
 - 2D projectile shooting at 5 cells/s with first-hit segment collision.
 - Extra plant cards: devourer, multi_shooter, spore_reclaimer (corpse salvage
-   and rot cleanup now wired).
+   and rot cleanup now wired), plus weaver with radius 2/3 patches, 8-way
+   links to rooters/weavers, vine strikes and life-spring pooling/healing.
 - Basic enemy roster: blightlord rot-feast/rot seeding & other-row projectile
    shield, wallbreaker siege + execution lock, silencer psychic pulse/jam,
    acid spitter ranged acid puddles, per-enemy timers; elite spawning uses the
@@ -29,11 +30,11 @@ still drives the current `GameBootstrap`; the Web-rule engine lives in
    corpses, selfgear rot, enemy inherit rolls/stat gains, inherited loot,
    reclaimer corpse salvage, quarantine eat shields, photoskin vulnerability,
    blindspore slow, rootdrill bonus vs inherited targets.
-- 18 new EditMode tests in `CanonicalSimulationTests` (31 total in project).
+- 19 new EditMode tests in `CanonicalSimulationTests` (32 total in project).
 
 ## Not yet in canonical engine
 
-- Weaver and its vine-network spring/healing; Mod Forger corpse/sample forging.
+- Mod Forger corpse/sample forging.
 - Bench and free redeploy; full enemy control/stun/spatial drift handling.
 - Arkfall, Observer, Chaos cards, endless counts, saves, sandbox, audio, UI swap.
 - The current IMGUI bootstrap still binds to the legacy `Simulation`.

@@ -1727,6 +1727,25 @@ namespace GeneGearSim.Canonical
                         u.BonusCooldown = u.Def.InheritedBonusCooldown > 0 ? u.Def.InheritedBonusCooldown : 4;
                     }
                     FireProjectile(u, best, dmg);
+                    if (u.Ability == "ark_sniper")
+                    {
+                        int level = u.Level;
+                        int extra = level >= 3 ? int.MaxValue : level >= 2 ? 3 : level >= 1 ? 1 : 0;
+                        if (extra > 0)
+                        {
+                            var line = new List<CanonicalEnemy>();
+                            double maxCol = u.Col + u.Range + (level >= 3 ? 60 : 0);
+                            foreach (var e in Enemies)
+                            {
+                                if (!e.Alive || e == best || e.Row != best.Row) continue;
+                                if (e.ColF <= best.ColF - 0.05 || e.ColF > maxCol) continue;
+                                line.Add(e);
+                            }
+                            line.Sort((a, b) => a.ColF.CompareTo(b.ColF));
+                            for (int hitIndex = 0; hitIndex < line.Count && hitIndex < extra; hitIndex++)
+                                DamageEnemy(line[hitIndex], dmg);
+                        }
+                    }
                     u.Cooldown = AttackDelay(u);
                 }
                 else if (u.Ability == "sym_multi")

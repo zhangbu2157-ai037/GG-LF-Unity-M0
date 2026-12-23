@@ -1393,4 +1393,26 @@ public sealed class CanonicalSimulationTests
         for (int i = 0; i < 20; i++) s.Update(0.05);
         Assert.AreEqual(964.0, alive.Hp, 1e-9);
     }
+
+    [Test]
+    public void ArkSniperAtE1PiercesOneEnemyBehindPrimaryTarget()
+    {
+        var s = HumanBoard();
+        Assert.IsTrue(s.TryDeploy("ark_oil", 2, 2));
+        Assert.IsTrue(s.TryDeploy("ark_accel", 4, 3));
+        Assert.IsTrue(s.TryDeploy("ark_amp", 5, 1));
+        Assert.IsTrue(s.TryDeploy("ark_sniper", 3, 3));
+        var u = s.UnitAtCell(3, 3);
+        Assert.AreEqual(1, u.Level);
+        Assert.AreEqual(400.0, u.Damage, 1e-9);
+        u.Cooldown = 0;
+        var primary = s.SpawnEnemyAt("crawler", 3, 5.0, 1000);
+        var behind1 = s.SpawnEnemyAt("crawler", 3, 5.5, 1000);
+        var behind2 = s.SpawnEnemyAt("crawler", 3, 6.0, 1000);
+        primary.Speed = 0; behind1.Speed = 0; behind2.Speed = 0;
+        s.Update(0.05);
+        Assert.AreEqual(1000.0, primary.Hp, 1e-9);
+        Assert.AreEqual(600.0, behind1.Hp, 1e-9);
+        Assert.AreEqual(1000.0, behind2.Hp, 1e-9);
+    }
 }

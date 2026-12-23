@@ -8,7 +8,7 @@ with "Web parity".
 
 ## Verified in this iteration
 
-- **Unity EditMode suite: 97/97 passing** (re-run after the codex-enemy-layout test;
+- **Unity EditMode suite: 98/98 passing** (re-run after the in-flight-move save test;
   see `docs/PORT-PROGRESS.md` for the feature-by-feature history).
 - **Native player build**: 0 compile errors; ran at 1920×1080; exit code 0.
   A combat screenshot showed: selected-unit detail card, 03 live hostiles,

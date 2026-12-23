@@ -427,7 +427,11 @@ still drives unconverted protocols; the Web-rule engine lives in
 - **Title codex-entry screenshot**: latest 1920×1080 capture confirms the
    「图鉴演练」 button is visible beside 「玩法简报」 on the title screen; the
    build reported 0 errors and the player exited 0.
-- Unity EditMode suite: 97 tests, all green (legacy + canonical).
+- **In-flight move save round-trip**: added a test that saves mid-way through a
+   real corner-path move, loads it, verifies path points and remaining duration,
+   then steps the loaded sim and confirms the unit still arrives at its
+   destination cell (3,2) with MoveDuration reset to zero.
+- Unity EditMode suite: 98 tests, all green (legacy + canonical).
 - **Latest player launch sanity**: rebuilt the native player with the
    mixed-tech instability, blocked-time hunger, immune-reality, rewind-charm
    and per-source shield changes (0 compile errors). The player stayed alive on

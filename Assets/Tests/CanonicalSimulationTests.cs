@@ -1865,4 +1865,33 @@ public sealed class CanonicalSimulationTests
         Assert.AreEqual(78, s.Units.Count);
         Assert.Less(guard, 7000);
     }
+
+    [Test]
+    public void SaveRoundTripContinuesAnInFlightCornerPathMove()
+    {
+        var s = HumanBoard();
+        Assert.IsTrue(s.TryDeploy("ark_oil", 2, 2));
+        Assert.IsTrue(s.TryDeploy("ark_infantry", 3, 0));
+        var u = s.UnitAtCell(3, 0);
+        int id = u.Id;
+        Assert.IsTrue(s.OrderUnitMove(id, 3, 2));
+        for (int i = 0; i < 10; i++) s.Update(0.05);
+        string slot = "canonical-test-inflight-move";
+        try
+        {
+            CanonicalSaveSystem.Save(s, slot);
+            var loaded = CanonicalSaveSystem.Load(slot);
+            Assert.IsNotNull(loaded);
+            var lu = loaded.Units.First(x => x.Id == id);
+            Assert.AreEqual(u.MovePath.Count, lu.MovePath.Count);
+            Assert.AreEqual(u.MoveDuration, lu.MoveDuration, 1e-9);
+            Assert.AreEqual(u.MovePath[0].Row, lu.MovePath[0].Row, 1e-9);
+            Assert.AreEqual(u.MovePath[0].Col, lu.MovePath[0].Col, 1e-9);
+            for (int i = 0; i < 80; i++) loaded.Update(0.05);
+            Assert.AreEqual(3, lu.Row);
+            Assert.AreEqual(2, lu.Col);
+            Assert.AreEqual(0.0, lu.MoveDuration, 1e-9);
+        }
+        finally { CanonicalSaveSystem.Clear(slot); }
+    }
 }

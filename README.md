@@ -18,7 +18,7 @@ endless waves, mods/warehouse/bench, Arkfall and Observer core rules, saved
 runs, procedural audio, glyph atlas, two-column card grid, inspector, HUD,
 projectiles and damage floaters, corner-path movement with mid-walk rerouting,
 a bilinear two-axis spatial acceleration field, and a title-reachable codex
-sandbox arena. The last verified EditMode run was **97/97 passing** and
+sandbox arena. The last verified EditMode run was **98/98 passing** and
 includes a real-combat ten-wave win under an infinite-energy fill policy.
 A player build was run at 1920×1080 and exited 0.
 
@@ -53,7 +53,7 @@ Unity.exe -batchmode -runTests -testPlatform EditMode -projectPath <repo> `
   -testResults <result.xml> -logFile <log> -nographics
 ```
 
-The last full suite was 97 tests, all green. The Web differential formation
+The last full suite was 98 tests, all green. The Web differential formation
 probe is in [Tools/Parity/README.md](Tools/Parity/README.md); the Web data
 extractor is under `Tools/Data` and generated card/enemy/mod data is in
 `Assets/Sim/GameData.cs`.

@@ -53,6 +53,7 @@ namespace GeneGearSim.Canonical
         public double PhaseTimer, HighDecayTimer;
         public double EmpActivationTimer;
         public double HasteTimer, HasteBonus;
+        public readonly List<RadianceWave> RadWaves = new List<RadianceWave>();
         public bool EnergyActive = true;
         public double CurveDrain;
         public int SynergyLevel;
@@ -151,6 +152,14 @@ namespace GeneGearSim.Canonical
     {
         public double T, ColF;
         public int Row;
+    }
+
+    public sealed class RadianceWave
+    {
+        public double Row, Col, Age, MaxRadius, Duration, TickTimer, Damage;
+        public int PrimaryId;
+        public bool Done;
+        public readonly HashSet<int> Hit = new HashSet<int>();
     }
 
     public sealed class ObserverActivationField
@@ -1558,6 +1567,11 @@ namespace GeneGearSim.Canonical
                 u.SuppressTimer = Math.Max(0, u.SuppressTimer - step);
                 u.EmpActivationTimer = Math.Max(0, u.EmpActivationTimer - step);
                 u.HasteTimer = Math.Max(0, u.HasteTimer - step);
+                if (u.Ability == "ark_rad")
+                {
+                    UpdateRadianceWaves(u, step);
+                    UpdateArkRadPurge(u, step);
+                }
                 if (u.Stability < OverloadThreshold && u.Hp > u.MaxHp * 0.10)
                     u.Hp = Math.Max(u.MaxHp * 0.10, u.Hp - u.MaxHp * 0.10 * step);
                 if (u.Regen > 0) u.Hp = Math.Min(u.MaxHp, u.Hp + u.Regen * step);
@@ -1670,16 +1684,31 @@ namespace GeneGearSim.Canonical
                 {
                     u.Cooldown -= step;
                     if (u.Cooldown > 0) continue;
-                    bool struck = false;
+                    CanonicalEnemy target = null;
+                    double bestDistance = double.MaxValue;
                     foreach (var e in Enemies)
                     {
                         if (!e.Alive) continue;
                         double dr = e.Row - u.Row, dc = e.ColF - (u.Col + 0.5);
-                        if (dr * dr + dc * dc > u.Range * u.Range) continue;
-                        DamageEnemy(e, u.Damage);
-                        struck = true;
+                        double dist = Math.Sqrt(dr * dr + dc * dc);
+                        if (dist > u.Range + 0.08 || dist >= bestDistance) continue;
+                        bestDistance = dist; target = e;
                     }
-                    if (struck) u.Cooldown = AttackDelay(u);
+                    if (target == null) continue;
+                    double damage = u.Damage;
+                    if (target.MarkTimer > 0) damage *= 1 + target.MarkAmount;
+                    if (HasMod(u, "rootdrill") && target.Inherited.Count > 0) damage *= 2.2;
+                    if (FactionHas("plant") && !Cells[u.Row, u.Col].Prion) damage *= 1.2;
+                    if (FactionHas("human") && IsPinned(target)) damage *= 1.35;
+                    if (FactionHas("third") && target.MarkTimer > 0) damage *= 1.2;
+                    double maxRadius = Math.Max(.5, u.Range);
+                    u.RadWaves.Add(new RadianceWave
+                    {
+                        Row = u.Row, Col = u.Col + 0.5, Age = 0, MaxRadius = maxRadius,
+                        Duration = Math.Max(0, (maxRadius - .5) / 2), TickTimer = .25,
+                        Damage = damage, PrimaryId = target.Id
+                    });
+                    u.Cooldown = AttackDelay(u);
                 }
                 else if (u.Ability == "ark_shieldman")
                 {
@@ -1837,6 +1866,55 @@ namespace GeneGearSim.Canonical
                     else u.HighDecayTimer = u.Def.HighDecayInterval > 0 ? u.Def.HighDecayInterval : 1;
                 }
             }
+        }
+
+        private void UpdateRadianceWaves(CanonicalUnit u, double step)
+        {
+            if (u.RadWaves.Count == 0) return;
+            foreach (var wave in u.RadWaves)
+            {
+                wave.Age = Math.Min(wave.Duration, wave.Age + step);
+                while (wave.TickTimer <= wave.Age + 1e-9)
+                {
+                    double tickRadius = Math.Min(wave.MaxRadius, .5 + 2 * wave.TickTimer);
+                    foreach (var e in Enemies)
+                    {
+                        if (!e.Alive || wave.Hit.Contains(e.Id)) continue;
+                        double dr = e.Row - wave.Row, dc = e.ColF - wave.Col;
+                        if (dr * dr + dc * dc > (tickRadius + .12) * (tickRadius + .12)) continue;
+                        wave.Hit.Add(e.Id);
+                        DamageEnemy(e, wave.Damage);
+                        if (e.Alive && e.Id == wave.PrimaryId && HasMod(u, "blindspore"))
+                        {
+                            e.SlowTimer = Math.Max(e.SlowTimer, 3);
+                            e.SlowFactor = Math.Max(e.SlowFactor, .45);
+                        }
+                    }
+                    wave.TickTimer += .25;
+                }
+                if (wave.Age >= wave.Duration - 1e-9) wave.Done = true;
+            }
+            u.RadWaves.RemoveAll(w => w.Done);
+        }
+
+        private void UpdateArkRadPurge(CanonicalUnit u, double step)
+        {
+            if (u.Level < 2) return;
+            u.AbilityTimer -= step;
+            if (u.AbilityTimer > 0) return;
+            u.AbilityTimer = u.Level >= 4 ? .8 : u.Level >= 3 ? 1.4 : 2.2;
+            double range = Math.Max(0, u.Range);
+            double centerRow = u.Row, centerCol = u.Col + .5;
+            for (int r = 0; r < Rows; r++)
+                for (int c = 0; c < Cols; c++)
+                {
+                    if (!Cells[r, c].Prion) continue;
+                    double dr = r - centerRow, dc = c - centerCol;
+                    if (dr * dr + dc * dc > (range + .05) * (range + .05)) continue;
+                    ClearPrion(r, c);
+                    Cells[r, c].PrionBlockUntil = Time + 2;
+                    if (u.Level < 4) return;
+                }
         }
 
         private void TemporalWarpEnemy(CanonicalEnemy e, bool space, double seconds)

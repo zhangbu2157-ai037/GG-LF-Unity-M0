@@ -121,13 +121,18 @@ still drives unconverted protocols; the Web-rule engine lives in
    five-slot bench with tokenized unit cards and the 回收 toggle, plus an
    adaptive log width for larger boards. The previously duplicated bench rail
    was removed. A player screenshot was checked at 1920×1080.
-- Unity EditMode suite: 56 tests, all green (legacy + canonical).
+- **Radiance trooper waves**: `ark_rad` now selects the nearest enemy in its
+   circular range and spawns a wave anchored at cast time: starts radius 0.5,
+   grows 2.0 cells/s to range, damage ticks every 0.25s and each enemy is hit
+   once per wave (0.12 collision pad); blindspore primary hit gets the slow.
+   At E>=2 it purges one rot cell per 2.2s pulse (E3 1.4s, E4 0.8s/all cells),
+   setting the 2s rot-block window.
+- Unity EditMode suite: 58 tests, all green (legacy + canonical).
 
 ## Not yet in canonical engine
 
 - Free walking/move orders between cells and full enemy spatial drift.
-- Arkfall exact riders: progressive radiation rings at 0.25s cadence and
-   accelerated rot cleanse, exact shield source caps and corruption/rot
+- Arkfall exact riders: exact shield source caps and corruption/rot
    interaction edge cases.
 - Observer exact riders: spatial pull fields and full stance-driven spatial
    attack envelopes.
@@ -135,6 +140,6 @@ still drives unconverted protocols; the Web-rule engine lives in
 
 ## Next order
 
-1. Complete Observer spatial fields and curvature slider, then Arkfall riders.
+1. Complete Observer spatial fields, then free unit movement.
 2. Finish remaining Observer/Arkfall/Chaos parity and progression.
 3. Add sandbox/settings screens, then art and final UI polish.

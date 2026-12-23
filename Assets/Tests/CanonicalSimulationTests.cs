@@ -1003,4 +1003,45 @@ public sealed class CanonicalSimulationTests
         Assert.AreEqual(2.75, s.EffectiveCooldown(GameData.Card("observer")), 1e-9);
         Assert.AreEqual(25, s.CanPlay("emp_beacon", 3, 3).Cells.Count);
     }
+
+    [Test]
+    public void RadianceTrooperReleasesExpandingWaveWithDelayedTicks()
+    {
+        var s = HumanBoard();
+        Assert.IsTrue(s.TryDeploy("ark_oil", 2, 2));
+        Assert.IsTrue(s.TryDeploy("ark_accel", 4, 3));
+        Assert.IsTrue(s.TryDeploy("ark_amp", 5, 1));
+        Assert.IsTrue(s.TryDeploy("ark_rad", 3, 0));
+        var rad = s.UnitAtCell(3, 0);
+        var e = s.SpawnEnemyAt("crawler", 3, 1.5, 1000);
+        e.Speed = 0;
+        for (int i = 0; i < 11; i++) s.Update(0.05);
+        Assert.AreEqual(1000.0, e.Hp, 1e-9);
+        s.Update(0.05);
+        s.Update(0.05);
+        Assert.AreEqual(930.0, e.Hp, 1e-9);
+        for (int i = 0; i < 10; i++) s.Update(0.05);
+        Assert.AreEqual(930.0, e.Hp, 1e-9);
+    }
+
+    [Test]
+    public void RadiantTrooperAtE2CleansOneRotPerPulseAndBlocksIt()
+    {
+        var s = HumanBoard();
+        Assert.IsTrue(s.TryDeploy("ark_oil", 2, 2));
+        Assert.IsTrue(s.TryDeploy("ark_accel", 4, 3));
+        Assert.IsTrue(s.TryDeploy("ark_amp", 5, 1));
+        s.Slot("ark_amp").Cooldown = 0;
+        Assert.IsTrue(s.TryDeploy("ark_amp", 0, 1));
+        Assert.IsTrue(s.TryDeploy("ark_rad", 3, 0));
+        Assert.AreEqual(2, s.ELevel);
+        Assert.AreEqual(2, s.UnitAtCell(3, 0).Level);
+        s.Cells[3, 1].Prion = true; s.PrionTotal++;
+        s.Cells[3, 2].Prion = true; s.PrionTotal++;
+        s.Update(0.05);
+        Assert.IsFalse(s.Cells[3, 1].Prion);
+        Assert.IsTrue(s.Cells[3, 2].Prion);
+        Assert.Greater(s.Cells[3, 1].PrionBlockUntil, s.Time);
+        Assert.AreEqual(1, s.PrionTotal);
+    }
 }

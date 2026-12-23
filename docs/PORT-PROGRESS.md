@@ -137,6 +137,10 @@ still drives unconverted protocols; the Web-rule engine lives in
    prep/combat phase, live enemy count, current wave name, rot cells and core;
    title faction cards now show per-faction wins and best score beside the
    style line. Title storage is the same TitleProgress PlayerPrefs records.
+- **Projectile & enemy projection**: enemy token Y now follows the Web
+   `laneY(row,colF)` formula (removed the old half-cell upward offset), and
+   live `CanonicalProjectile` positions are rendered as faction-tinted glowing
+   dots from RowF/Col. This makes projectile flights align with target tokens.
 - **Move orders**: selecting a mobile human unit (MoveSpeed >0) then clicking an
    empty lawn cell issues `OrderUnitMove` — checks phase, friendly occupancy,
    corpses, rot and movement lock; computes duration `max(0.12, distance/speed)`

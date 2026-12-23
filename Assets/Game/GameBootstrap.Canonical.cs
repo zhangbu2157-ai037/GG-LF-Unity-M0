@@ -405,7 +405,7 @@ public sealed partial class GameBootstrap
             if (!e.Alive) continue;
             float erow = (float)e.PosRow;
             float ex = boardCx + (float)(e.ColF - erow) * cellW * 0.5f;
-            float ey = topY + (erow + (float)e.ColF + 1) * cellH * 0.5f - cellH * 0.5f;
+            float ey = topY + (erow + (float)e.ColF + 1) * cellH * 0.5f;
             Color ec = e.Elite ? GglfUi.Chaos : new Color(.88f, .34f, .28f);
             float etoken = Mathf.Min(35f, cellH * .55f);
             float eglyph = etoken * .92f;
@@ -420,6 +420,15 @@ public sealed partial class GameBootstrap
             GglfUi.Fill(new Rect(ex - ebar / 2, ebarY, ebar * frac, 3), ec);
             if (e.Inherited.Count > 0)
                 GUI.Label(new Rect(ex + etoken * .32f, ey - etoken * .5f - 9f, 28, 14), "P" + e.Inherited.Count, Center(GglfUi.Small, GglfUi.Third));
+        }
+        foreach (var p in canon.Projectiles)
+        {
+            float px = boardCx + (float)(p.Col - p.RowF) * cellW * 0.5f;
+            float py = topY + (float)(p.RowF + p.Col + 1) * cellH * 0.5f;
+            var def = GameData.Card(p.SourceCard);
+            Color pc = def != null ? GglfUi.FactionColor(FactionIndex(def.Faction)) : GglfUi.Text;
+            Circle(px, py, 15, new Color(pc.r, pc.g, pc.b, .28f));
+            Circle(px, py, 7, Color.Lerp(pc, Color.white, .65f));
         }
     }
 

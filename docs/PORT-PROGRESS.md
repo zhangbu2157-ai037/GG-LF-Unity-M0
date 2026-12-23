@@ -411,6 +411,10 @@ still drives unconverted protocols; the Web-rule engine lives in
    A first native replay of its 975 action records diverged by wave 5 because
    collect/bench/install-mod replay mapping is not equivalent (505 actions
    accepted, 470 failed), so this is a Web reference, not a native proof yet.
+- **Post-codex player sanity**: rebuilt the native player after the codex
+   overlay, live stats/damage counter, end-screen score details and 97-test
+   set: 0 compile errors. Title stayed alive for a 4s launch check with no
+   Exception/Error lines in Player.log.
 - Unity EditMode suite: 97 tests, all green (legacy + canonical).
 - **Latest player launch sanity**: rebuilt the native player with the
    mixed-tech instability, blocked-time hunger, immune-reality, rewind-charm

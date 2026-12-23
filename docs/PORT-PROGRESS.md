@@ -130,6 +130,10 @@ still drives unconverted protocols; the Web-rule engine lives in
    glyph tiles (2 columns): faction-tinted glyph, name, cost, cooldown and
    short label; unavailable cards are dimmed. Chaos keeps its four-faction tab
    buttons above the grid. A 1920×1080 screenshot of the grid was checked.
+- **Hostile-signals HUD and title records**: bottom-right 330×104 panel shows
+   prep/combat phase, live enemy count, current wave name, rot cells and core;
+   title faction cards now show per-faction wins and best score beside the
+   style line. Title storage is the same TitleProgress PlayerPrefs records.
 - **Move orders**: selecting a mobile human unit (MoveSpeed >0) then clicking an
    empty lawn cell issues `OrderUnitMove` — checks phase, friendly occupancy,
    corpses, rot and movement lock; computes duration `max(0.12, distance/speed)`

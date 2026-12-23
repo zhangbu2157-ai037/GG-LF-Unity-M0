@@ -168,6 +168,7 @@ public sealed partial class GameBootstrap
         DrawCanonicalRail(W, H);
         DrawCanonicalFeed(W, H);
         DrawCanonicalBench(W, H);
+        DrawCanonicalSignals(W, H);
         if (canonInspected != null && canonInspected.Alive) DrawCanonicalInspector(W, H);
         GUI.enabled = wasEnabled;
         if (paused && !showHelp) DrawPause(W, H);
@@ -620,6 +621,25 @@ public sealed partial class GameBootstrap
                 GUI.Label(slotRect, "0" + (i + 1), Center(GglfUi.Small, GglfUi.Dim));
             }
         }
+    }
+
+    private void DrawCanonicalSignals(float W, float H)
+    {
+        var r = new Rect(W - 676, H - 168, 330, 104);
+        GglfUi.Box(r, new Color(.04f, .07f, .055f, .93f), GglfUi.Line);
+        int alive = 0;
+        foreach (var e in canon.Enemies) if (e.Alive) alive++;
+        bool prep = canon.Phase == SimPhase.Prep;
+        GUI.Label(new Rect(r.x + 14, r.y + 8, 150, 18), prep ? "布防窗口" : "入夜中", GglfUi.Small);
+        GUI.Label(new Rect(r.x + 150, r.y + 8, 166, 18), "HOSTILE SIGNALS", Center(GglfUi.Small, GglfUi.Dim));
+        GUI.Label(new Rect(r.x + 14, r.y + 26, 100, 42), alive.ToString("00"), Bold(Sized(GglfUi.H2, 30)));
+        string waveName = "无尽回响 " + canon.ActiveWaveId;
+        if (!canon.Endless)
+            waveName = GameData.Waves[Math.Min(canon.WaveIndex, GameData.Waves.Length - 1)].Name;
+        string note = "第 " + canon.ActiveWaveId + " 波 · " + waveName + "\n"
+            + (prep ? "下一波倒计时 " + canon.PrepRemaining.ToString("0.0") + "s" : "场上敌人 " + alive)
+            + " · 灰腐 " + canon.PrionTotal + " 格 · 核心 " + canon.Core.ToString("0") + "/" + canon.CoreMax.ToString("0");
+        GUI.Label(new Rect(r.x + 100, r.y + 30, r.width - 114, 58), note, GglfUi.Small);
     }
 
     private void DrawCanonicalInspector(float W, float H)

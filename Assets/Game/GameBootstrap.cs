@@ -350,7 +350,10 @@ public sealed partial class GameBootstrap : MonoBehaviour
             GglfUi.Sigil(new Rect(r.x + 14, r.y + 12, 44, 44), i);
             GUI.Label(new Rect(r.x + 66, r.y + 12, cw - 76, 26), FactionNames[i], Sized(GglfUi.H2, 20));
             GUI.Label(new Rect(r.x + 66, r.y + 40, cw - 76, 16), FactionTags[i], GglfUi.Small);
-            GUI.Label(new Rect(r.x + 14, r.y + 64, cw - 28, 18), FactionStyle[i], Colored(GglfUi.DimS, GglfUi.FactionColor(i)));
+            string progressId = i == 0 ? "plant" : i == 1 ? "human" : i == 2 ? "third" : "chaos";
+            GUI.Label(new Rect(r.x + 14, r.y + 64, cw - 28, 18),
+                FactionStyle[i] + "   ·   胜 " + TitleProgress.Wins(progressId)
+                + "   最佳 " + TitleProgress.Best(progressId), Colored(GglfUi.DimS, GglfUi.FactionColor(i)));
             GUI.Label(new Rect(r.x + 14, r.y + 86, cw - 28, 36), FactionTagline[i], GglfUi.Label);
             if (chaosLocked)
                 GUI.Label(new Rect(r.x + 14, r.y + 118, cw - 28, 40), "未解锁 · 三种协议各通关 1 次", Colored(GglfUi.Small, GglfUi.Danger));

@@ -1597,7 +1597,7 @@ namespace GeneGearSim.Canonical
                 if (u.ShieldAuraMax > 0 && u.ShieldHp < u.ShieldAuraMax && Time - u.LastShieldDamageAt >= 4)
                     u.ShieldHp = Math.Min(u.ShieldAuraMax, u.ShieldHp + 100 * step);
                 var cell = Cells[u.Row, u.Col];
-                if (u.Def.Faction == "plant" && !cell.Prion)
+                if (FactionHas("plant") && !cell.Prion)
                     u.Hp = Math.Min(u.MaxHp, u.Hp + 3 * step);
                 if (cell.VineOwner != null)
                     u.Hp = Math.Min(u.MaxHp, u.Hp + cell.VineRegen * step);
@@ -1653,7 +1653,7 @@ namespace GeneGearSim.Canonical
                     CanonicalEnemy best = FindForwardTarget(u, u.Row, u.Range);
                     if (best == null) continue;
                     double dmg = u.Damage;
-                    if (!cell.Prion && u.Def.Faction == "plant") dmg *= 1.2;
+                    if (!cell.Prion && FactionHas("plant")) dmg *= 1.2;
                     if (u.Ability == "sym_reclaim" && best.Inherited.Count > 0 && u.BonusCooldown <= 0)
                     {
                         dmg += u.Def.InheritedBonus > 0 ? u.Def.InheritedBonus : 30;
@@ -1805,7 +1805,9 @@ namespace GeneGearSim.Canonical
                     {
                         var e = targets[t];
                         if (!e.Alive) continue;
-                        double dmg = u.Damage * (e.MarkTimer > 0 ? 1.2 : 1);
+                        double dmg = u.Damage;
+                        if (e.MarkTimer > 0) dmg *= 1 + e.MarkAmount;
+                        if (FactionHas("third") && e.MarkTimer > 0) dmg *= 1.2;
                         DamageEnemy(e, dmg);
                         if (e.Alive)
                         {
@@ -2138,7 +2140,7 @@ namespace GeneGearSim.Canonical
                 }
             }
             double dmg = u.Damage;
-            if (!cell.Prion) dmg *= 1.2;
+            if (!cell.Prion && FactionHas("plant")) dmg *= 1.2;
             for (int i = 0; i < assignments.Count; i++)
                 PendingShots.Add(new PendingShot { Unit = u, Target = assignments[i], Delay = 0.15 * i, Damage = dmg });
             EmitSound("spore");
@@ -2974,6 +2976,8 @@ namespace GeneGearSim.Canonical
                     double damage = p.Damage;
                     if (hit.Def.EmShield > 0 && p.Row != hit.Row) damage *= 1 - hit.Def.EmShield;
                     if (FactionHas("human") && IsPinned(hit)) damage *= 1.35;
+                    if (hit.MarkTimer > 0) damage *= 1 + hit.MarkAmount;
+                    if (FactionHas("third") && hit.MarkTimer > 0) damage *= 1.2;
                     var source = UnitById(p.SourceUnitId);
                     if (source != null)
                     {

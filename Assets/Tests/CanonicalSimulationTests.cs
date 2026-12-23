@@ -1124,4 +1124,19 @@ public sealed class CanonicalSimulationTests
         for (int i = 0; i < 60; i++) s.Update(0.05);
         Assert.Less(e.PosRow, 2.5);
     }
+
+    [Test]
+    public void MarkedObserverRangerAppliesMarkAmountAndThirdFactionBonus()
+    {
+        var s = ThirdBoard();
+        Assert.IsTrue(s.TryDeploy("space_accumulator", 2, 2));
+        Assert.IsTrue(s.TryDeploy("protocol_tower", 2, 3));
+        Assert.IsTrue(s.TryDeploy("observer", 2, 4));
+        var target = s.SpawnEnemyAt("crawler", 2, 6.0, 100);
+        target.Speed = 0;
+        for (int i = 0; i < 8; i++) s.Update(0.05);
+        Assert.AreEqual(70.0, target.Hp, 1e-9);
+        for (int i = 0; i < 12; i++) s.Update(0.05);
+        Assert.AreEqual(26.8, target.Hp, 1e-9);
+    }
 }

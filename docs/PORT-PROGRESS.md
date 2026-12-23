@@ -153,7 +153,12 @@ still drives unconverted protocols; the Web-rule engine lives in
    its area/5-row band, exponential drag 6/s, drift cap 3 cells, and update the
    integer lane with `floor(posRow+0.5)`; token drawing follows PosRow. PosRow
    and drift round-trip in saves (with an old-save fallback to Row).
-- Unity EditMode suite: 62 tests, all green (legacy + canonical).
+- **FireUnit modifier parity**: projectiles now apply mark amount
+   (`1 + MarkAmount`) plus the third-faction extra ×1.2 when the target is
+   marked; ranger hits use the same formula. Plant clean-lawn ×1.2 and regen
+   now use `FactionHas('plant')`, so they also apply to every unit in Chaos.
+   Multi-volley cleans up the same condition.
+- Unity EditMode suite: 63 tests, all green (legacy + canonical).
 - **Radiance trooper waves**: `ark_rad` now selects the nearest enemy in its
    circular range and spawns a wave anchored at cast time: starts radius 0.5,
    grows 2.0 cells/s to range, damage ticks every 0.25s and each enemy is hit

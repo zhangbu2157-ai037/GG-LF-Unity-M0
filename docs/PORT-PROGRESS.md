@@ -414,13 +414,13 @@ still drives unconverted protocols; the Web-rule engine lives in
    A follow-up diagnostic used the recorded collect values directly and
    granted missing recorded mod inventory before each install: 579 actions
    were then accepted. The first shortfall at t=41.84s was actually a timing
-   boundary: Web had cleared wave1 at 41.5s (cleared=1, 1 kill), while native
-   was still in wave1 with the same 19 units and 1 kill (cleared=0), and so
-   had not received the clear reward yet. Snapshot at 41.8s: both sides had
-   identical composition (3 amp, 3 converter, 1 rooter, 8 sprout, 2
-   spore_reclaimer, 2 wood_wall; maxHP 21700); native HP was 21689 vs Web
-   21692, and energy 29.64 vs 57 — the ~27 energy gap matches the missing
-   wave-clear reward. No unit-stat/economy mismatch is visible here. A
+   boundary. A Web replay of the same action prefix at 41.8s had cleared
+   wave1 (kills=2, cleared=1, full 21700 HP, no living enemies, energy 57.68),
+   while native was still in wave1 (kills=1, cleared=0, 21689 HP, energy
+   29.64) with a single biter alive at 56 HP, colF 3.55, AttackCooldown 0.25.
+   Composition and maxHP were identical (3 amp, 3 converter, 1 rooter,
+   8 sprout, 2 spore_reclaimer, 2 wood_wall; 21700), so this is a delayed
+   final kill, not a unit-stat or economy mismatch. A
    retry-until-available variant
    consumed all 975 actions but diverged further at t=192.32 on a benchDeploy
    root-coverage rejection. These replays remain non-canonical diagnostics,

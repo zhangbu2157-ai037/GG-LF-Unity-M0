@@ -147,6 +147,7 @@ public sealed partial class GameBootstrap
         {
             canonCardArmed = false; canonPendingMod = null;
             canonRecallMode = false; canonBenchUnitId = -1;
+            canonInspected = null;
             e.Use();
         }
     }
@@ -367,15 +368,24 @@ public sealed partial class GameBootstrap
                     Color fc = GglfUi.FactionColor(FactionIndex(unit.Def.Faction));
                     float token = Mathf.Min(43f, cellH * .68f);
                     float glyphSize = token * .79f;
-                    Circle(cx, cy - 2, token + 5, new Color(fc.r, fc.g, fc.b, .55f));
-                    Circle(cx, cy - 2, token, new Color(fc.r * .32f, fc.g * .32f, fc.b * .32f, .98f));
-                    DrawGlyphIcon("g:" + unit.Def.Glyph, new Rect(cx - glyphSize / 2, cy - 2 - glyphSize / 2, glyphSize, glyphSize),
+                    float ux = cx, uy = cy - 2f;
+                    if (unit.MoveDuration > 0 && canon.Time < unit.MoveStartTime + unit.MoveDuration)
+                    {
+                        double mt = Mathf.Clamp01((float)((canon.Time - unit.MoveStartTime) / unit.MoveDuration));
+                        double rf = unit.MoveFromRow + (unit.Row - unit.MoveFromRow) * mt;
+                        double cf = unit.MoveFromCol + (unit.Col - unit.MoveFromCol) * mt;
+                        ux = boardCx + (float)(cf - rf) * cellW * .5f;
+                        uy = topY + (float)(rf + cf + 1) * cellH * .5f - 2f;
+                    }
+                    Circle(ux, uy, token + 5, new Color(fc.r, fc.g, fc.b, .55f));
+                    Circle(ux, uy, token, new Color(fc.r * .32f, fc.g * .32f, fc.b * .32f, .98f));
+                    DrawGlyphIcon("g:" + unit.Def.Glyph, new Rect(ux - glyphSize / 2, uy - glyphSize / 2, glyphSize, glyphSize),
                         Color.Lerp(fc, Color.white, .55f));
                     float frac = Mathf.Clamp01((float)(unit.Hp / Math.Max(1, unit.MaxHp)));
                     float barW = token * .79f;
-                    float barY = cy - 2 - token * .5f - 6f;
-                    GglfUi.Fill(new Rect(cx - barW / 2, barY, barW, 3), new Color(.03f, .06f, .055f, .95f));
-                    GglfUi.Fill(new Rect(cx - barW / 2, barY, barW * frac, 3), fc);
+                    float barY = uy - token * .5f - 6f;
+                    GglfUi.Fill(new Rect(ux - barW / 2, barY, barW, 3), new Color(.03f, .06f, .055f, .95f));
+                    GglfUi.Fill(new Rect(ux - barW / 2, barY, barW * frac, 3), fc);
                 }
                 else if (cell.Prion)
                 {
@@ -462,6 +472,13 @@ public sealed partial class GameBootstrap
         }
         var u = canon.UnitAtCell(row, col);
         if (u != null) { canonInspected = u; return; }
+        if (canonInspected != null && canonInspected.Alive && canonInspected.Def.MoveSpeed > 0)
+        {
+            if (canon.OrderUnitMove(canonInspected.Id, row, col))
+                feed.Add("移动指令 · " + canonInspected.Def.Name + " 正在赶往目标格。");
+            else feed.Add(canon.LastError);
+            return;
+        }
         if (canon.TryExciseCorpseAt(row, col)) { feed.Add("切除残骸 @ " + (row + 1) + "," + (col + 1)); canonInspected = null; }
     }
 

@@ -130,17 +130,24 @@ still drives unconverted protocols; the Web-rule engine lives in
    glyph tiles (2 columns): faction-tinted glyph, name, cost, cooldown and
    short label; unavailable cards are dimmed. Chaos keeps its four-faction tab
    buttons above the grid. A 1920×1080 screenshot of the grid was checked.
+- **Move orders**: selecting a mobile human unit (MoveSpeed >0) then clicking an
+   empty lawn cell issues `OrderUnitMove` — checks phase, friendly occupancy,
+   corpses, rot and movement lock; computes duration `max(0.12, distance/speed)`
+   and records from/to for a visual slide. The unit stays combat-capable; its
+   destination occupancy/attack logic is immediate (no full path re-routing).
+   Move fields round-trip through the save snapshot.
+- Unity EditMode suite: 59 tests, all green (legacy + canonical).
 - **Radiance trooper waves**: `ark_rad` now selects the nearest enemy in its
    circular range and spawns a wave anchored at cast time: starts radius 0.5,
    grows 2.0 cells/s to range, damage ticks every 0.25s and each enemy is hit
    once per wave (0.12 collision pad); blindspore primary hit gets the slow.
    At E>=2 it purges one rot cell per 2.2s pulse (E3 1.4s, E4 0.8s/all cells),
    setting the 2s rot-block window.
-- Unity EditMode suite: 58 tests, all green (legacy + canonical).
 
 ## Not yet in canonical engine
 
-- Free walking/move orders between cells and full enemy spatial drift.
+- Full enemy spatial drift / path re-routing; move orders use a destination
+   slide rather than the Web's cell-corner path animation.
 - Arkfall exact riders: exact shield source caps and corruption/rot
    interaction edge cases.
 - Observer exact riders: spatial pull fields and full stance-driven spatial

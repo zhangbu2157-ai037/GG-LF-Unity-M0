@@ -54,6 +54,8 @@ namespace GeneGearSim.Canonical
         public double EmpActivationTimer;
         public double HasteTimer, HasteBonus;
         public readonly List<RadianceWave> RadWaves = new List<RadianceWave>();
+        public double MoveStartTime = -1, MoveDuration;
+        public int MoveFromRow, MoveFromCol;
         public bool EnergyActive = true;
         public double CurveDrain;
         public int SynergyLevel;
@@ -2302,6 +2304,46 @@ namespace GeneGearSim.Canonical
             }
             LastError = "";
             EmitSound("place");
+            return true;
+        }
+
+        public bool OrderUnitMove(int unitId, int row, int col)
+        {
+            if (Phase != SimPhase.Prep && Phase != SimPhase.Wave)
+            { LastError = "当前阶段不能移动"; return false; }
+            CanonicalUnit unit = null;
+            foreach (var u in Units) if (u.Alive && u.Id == unitId) { unit = u; break; }
+            if (unit == null) { LastError = "这个单位不在战场上"; return false; }
+            if (unit.Def.MoveSpeed <= 0) { LastError = "该单位不能移动"; return false; }
+            if (Time < unit.MoveStartTime + unit.MoveDuration)
+            { LastError = "该单位正在移动"; return false; }
+            if (unit.Row == row && unit.Col == col)
+            { LastError = "已经在该格"; return false; }
+            if (!InBounds(row, col, Rows, Cols)) { LastError = "目标不在草坪上"; return false; }
+            int size = Math.Max(1, unit.Size);
+            foreach (var cell in Footprint(row, col, size))
+            {
+                if (!InBounds(cell[0], cell[1], Rows, Cols))
+                { LastError = "完整菱形占地超出草坪边界"; return false; }
+                var other = UnitAtCell(cell[0], cell[1]);
+                if (other != null && other != unit)
+                { LastError = "该格已有友方单位"; return false; }
+                foreach (var corpse in Corpses)
+                    if (corpse.Row == cell[0] && corpse.Col == cell[1])
+                    { LastError = "该格有残骸"; return false; }
+                bool allowPrion = FactionHas("human") && unit.Def.CorruptDeployE > 0
+                    && ELevel >= (int)unit.Def.CorruptDeployE;
+                if (Cells[cell[0], cell[1]].Prion && !allowPrion)
+                { LastError = "该格已被腐化"; return false; }
+            }
+            int fromRow = unit.Row, fromCol = unit.Col;
+            double direct = Math.Sqrt((row - fromRow) * (row - fromRow) + (col - fromCol) * (col - fromCol));
+            double speed = unit.Def.MoveSpeed > 0 ? unit.Def.MoveSpeed : .5;
+            unit.MoveFromRow = fromRow; unit.MoveFromCol = fromCol;
+            unit.MoveStartTime = Time; unit.MoveDuration = Math.Max(.12, direct / speed);
+            unit.Row = row; unit.Col = col;
+            RefreshPlantSynergy();
+            LastError = "";
             return true;
         }
 

@@ -1044,4 +1044,29 @@ public sealed class CanonicalSimulationTests
         Assert.Greater(s.Cells[3, 1].PrionBlockUntil, s.Time);
         Assert.AreEqual(1, s.PrionTotal);
     }
+
+    [Test]
+    public void MobileHumanUnitOrdersMoveAndCannotStackOnFriendlyUnit()
+    {
+        var s = HumanBoard();
+        Assert.IsTrue(s.TryDeploy("ark_oil", 2, 2));
+        Assert.IsTrue(s.TryDeploy("ark_infantry", 3, 0));
+        var unit = s.UnitAtCell(3, 0);
+        Assert.IsTrue(s.OrderUnitMove(unit.Id, 3, 2));
+        Assert.AreEqual(3, unit.Row);
+        Assert.AreEqual(2, unit.Col);
+        Assert.AreEqual(3, unit.MoveFromRow);
+        Assert.AreEqual(0, unit.MoveFromCol);
+        Assert.AreEqual(4.0, unit.MoveDuration, 1e-9);
+        Assert.IsFalse(s.OrderUnitMove(unit.Id, 3, 1));
+        var blocked = HumanBoard();
+        Assert.IsTrue(blocked.TryDeploy("ark_oil", 2, 2));
+        Assert.IsTrue(blocked.TryDeploy("ark_infantry", 3, 0));
+        Assert.IsFalse(blocked.OrderUnitMove(blocked.UnitAtCell(3, 0).Id, 2, 2));
+        Assert.AreEqual("该格已有友方单位", blocked.LastError);
+
+        var plant = RootedPlantBoard();
+        Assert.IsTrue(plant.TryDeploy("sym_amp", 3, 3));
+        Assert.IsFalse(plant.OrderUnitMove(plant.UnitAtCell(3, 3).Id, 1, 1));
+    }
 }

@@ -413,10 +413,13 @@ still drives unconverted protocols; the Web-rule engine lives in
    accepted, 470 failed), so this is a Web reference, not a native proof yet.
    A follow-up diagnostic used the recorded collect values directly and
    granted missing recorded mod inventory before each install: 579 actions
-   were then accepted, but the first energy mismatch still appeared at
-   t=41.84s (sym_amp at 2,0) and the run again diverged to wave 5. This points
-   at an economy/root-production timing difference, not just missing action
-   plumbing; the replay remains non-canonical and is not a test.
+   were then accepted. The first shortfall at t=41.84s was actually a timing
+   boundary: Web had cleared wave1 at 41.5s (cleared=1, 1 kill), while native
+   was still in wave1 with the same 19 units and 1 kill (cleared=0), and so
+   had not received the clear reward yet. A retry-until-available variant
+   consumed all 975 actions but diverged further at t=192.32 on a benchDeploy
+   root-coverage rejection. These replays remain non-canonical diagnostics,
+   not a normal-economy native proof or a test.
 - **Post-codex player sanity**: rebuilt the native player after the codex
    overlay, live stats/damage counter, end-screen score details and 97-test
    set: 0 compile errors. Title stayed alive for a 4s launch check with no

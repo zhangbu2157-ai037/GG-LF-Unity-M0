@@ -1127,6 +1127,31 @@ public sealed class CanonicalSimulationTests
     }
 
     [Test]
+    public void ProfileNamesAreTrimmedAndScopedPerSlot()
+    {
+        string oldSlot = TitleProgress.CurrentSlot;
+        string oldName = PlayerPrefs.GetString("gg_profile_name_slot2", "");
+        string oldName1 = PlayerPrefs.GetString("gg_profile_name_slot1", "");
+        try
+        {
+            TitleProgress.SetNameFor("slot2", "  守夜人二号  ");
+            TitleProgress.SetNameFor("slot1", "");
+            Assert.AreEqual("守夜人二号", TitleProgress.NameFor("slot2"));
+            Assert.AreEqual("守备者 01", TitleProgress.NameFor("slot1"));
+            Assert.AreEqual("02", TitleProgress.SlotNumber("slot2"));
+        }
+        finally
+        {
+            if (oldName.Length == 0) PlayerPrefs.DeleteKey("gg_profile_name_slot2");
+            else PlayerPrefs.SetString("gg_profile_name_slot2", oldName);
+            if (oldName1.Length == 0) PlayerPrefs.DeleteKey("gg_profile_name_slot1");
+            else PlayerPrefs.SetString("gg_profile_name_slot1", oldName1);
+            TitleProgress.SetCurrentSlot(oldSlot);
+            PlayerPrefs.Save();
+        }
+    }
+
+    [Test]
     public void EnergyMotesSpawnInPrepAndCollectWithPlantBonusAndScore()
     {
         var s = new CanonicalSimulation("plant", 99u);

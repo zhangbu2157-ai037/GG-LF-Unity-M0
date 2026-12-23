@@ -26,6 +26,27 @@ public static class TitleProgress
         PlayerPrefs.Save();
     }
 
+    public static string SlotNumber(string slot)
+    {
+        int index = Array.IndexOf(Slots, slot);
+        return index >= 0 ? "0" + (index + 1) : "01";
+    }
+
+    public static string NameFor(string slot)
+    {
+        string name = PlayerPrefs.GetString("gg_profile_name_" + slot, "");
+        return string.IsNullOrEmpty(name) ? "守备者 " + SlotNumber(slot) : name;
+    }
+
+    public static void SetNameFor(string slot, string name)
+    {
+        name = (name ?? "").Replace("\n", " ").Replace("\r", " ").Trim();
+        if (name.Length > 16) name = name.Substring(0, 16);
+        if (name.Length == 0) PlayerPrefs.DeleteKey("gg_profile_name_" + slot);
+        else PlayerPrefs.SetString("gg_profile_name_" + slot, name);
+        PlayerPrefs.Save();
+    }
+
     private static string Prefix(string slot)
     {
         return string.IsNullOrEmpty(slot) || slot == DefaultSlot

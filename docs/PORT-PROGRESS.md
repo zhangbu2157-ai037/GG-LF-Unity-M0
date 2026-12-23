@@ -167,7 +167,9 @@ still drives unconverted protocols; the Web-rule engine lives in
    `gglf_canonical_slotN.json`, slot-scoped win/fail/best counters and its own
    Chaos unlock; slot 1 keeps the legacy unprefixed keys. Save/load/clear and
    the continue button use the selected slot. Slots show 已登记/未登记 status.
-   Custom names, variable lawn numbers and Web's named profile registry are
+   The save box also hosts an editable per-slot name (trimmed, max 16 chars,
+   default 守备者 01/02/03), persisted under `gg_profile_name_<slot>`. Variable
+   lawn numbers, unique-name validation and Web's full named registry UI are
    still missing.
 - **Run statistics and best score**: tracks kills, elite kills, inherited mods,
    installed mods, parts collected, leaks, cleared rot cells, vine-purged rot,
@@ -212,7 +214,7 @@ still drives unconverted protocols; the Web-rule engine lives in
    now includes `energyCollected ×0.35`. Motes, timer, RNG state and stat are
    saved/restored. Painting the pointer across a mote also banks it on the next
    Repaint frame, matching Web's hover-to-auto-collect quality-of-life path.
-- Unity EditMode suite: 68 tests, all green (legacy + canonical).
+- Unity EditMode suite: 69 tests, all green (legacy + canonical).
 - **Radiance trooper waves**: `ark_rad` now selects the nearest enemy in its
    circular range and spawns a wave anchored at cast time: starts radius 0.5,
    grows 2.0 cells/s to range, damage ticks every 0.25s and each enemy is hit

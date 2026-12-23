@@ -299,14 +299,21 @@ public sealed partial class GameBootstrap : MonoBehaviour
         GUI.Label(new Rect(W - 410, 22, 170, 16), "显示方向 / ROTATE", GglfUi.Small);
         string[] rots = { "0°", "↻90°", "180°", "↺90°" };
         for (int i = 0; i < 4; i++) Seg(new Rect(W - 410 + i * 46, 40, 42, 26), rots[i], i == 0);
-        GglfUi.Box(new Rect(W - 210, 22, 182, 62), GglfUi.Panel, GglfUi.Line);
+        GglfUi.Box(new Rect(W - 210, 22, 182, 102), GglfUi.Panel, GglfUi.Line);
         GUI.Label(new Rect(W - 196, 27, 160, 16), "守备者档案 / SAVE", GglfUi.Small);
-        GUI.Label(new Rect(W - 196, 43, 160, 20),
-            "守备者 " + currentSlot.Substring(currentSlot.Length - 1) + " · "
-            + (CanonicalSaveSystem.HasSave(currentSlot) ? "已登记" : "未登记"), GglfUi.Label);
+        var nameStyle = new GUIStyle(GglfUi.Small) { fontSize = 12, alignment = TextAnchor.MiddleLeft, wordWrap = false };
+        nameStyle.normal.textColor = GglfUi.Text;
+        nameStyle.focused.textColor = GglfUi.Text;
+        nameStyle.hover.textColor = GglfUi.Text;
+        GglfUi.Fill(new Rect(W - 196, 43, 160, 20), new Color(.055f, .075f, .08f, .98f));
+        string editedName = GUI.TextField(new Rect(W - 194, 43, 156, 20), TitleProgress.NameFor(currentSlot), 16, nameStyle);
+        if (editedName != TitleProgress.NameFor(currentSlot)) TitleProgress.SetNameFor(currentSlot, editedName);
+        GUI.Label(new Rect(W - 196, 65, 160, 16),
+            "守备者 " + TitleProgress.SlotNumber(currentSlot) + " · "
+            + (CanonicalSaveSystem.HasSave(currentSlot) ? "已登记" : "未登记"), GglfUi.Small);
         for (int s = 0; s < TitleProgress.Slots.Length; s++)
         {
-            var slotRect = new Rect(W - 196 + s * 57, 63, 52, 17);
+            var slotRect = new Rect(W - 196 + s * 57, 84, 52, 17);
             bool activeSlot = currentSlot == TitleProgress.Slots[s];
             GglfUi.Box(slotRect, activeSlot ? GglfUi.Panel2 : GglfUi.Panel,
                 activeSlot ? GglfUi.Plant : GglfUi.Line);

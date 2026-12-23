@@ -1,6 +1,6 @@
 # GG-LF native Unity port — status audit (latest refresh, round 78)
 
-Head commit: `1b00a01` (plus this audit refresh). Target project:
+Head commit: `94023f2` (plus this audit refresh). Target project:
 `D:\GG-LF-Unity\GG-LF-Unity-M0`. The objective is **not complete**; the goal
 remains active. This file records what can be relied on now and what is still
 missing, so the next iteration does not confuse "implemented approximation"
@@ -16,6 +16,8 @@ with "Web parity".
 - **Web differential combat probe** (`Tools/Parity/web_multi_formation_probe.mjs`):
   the same full-root 7-wall / 35-multi-shooter formation loses at wave 8 on
   both engines, with cleared=7, kills=153, leaks=15, core=0 (seed 123).
+  Re-ran the Web reference probe at round 79: identical guard 10741 result,
+  confirming the recorded comparison still reproduces.
 - **Campaign spawning smoke**: actual `StartWave` seven-pulse queues were
   driven through all ten waves; they empty, board grows 7→9→11 and Phase
   becomes Won at ClearedWave 10 (enemies are killed by the test each tick;

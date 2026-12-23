@@ -145,6 +145,12 @@ still drives unconverted protocols; the Web-rule engine lives in
    `-N` floaters above damaged enemy and unit tokens (aggregates per frame,
    cap 140, fade after .75s; traces reset on new game/load). No simulation
    state is changed by this HUD-only feature.
+- **Post-HUD player build check**: rebuilt the native player after the rail,
+   inspector, hostile-signals, projectile, damage-floater and audio-feedback
+   changes; ran it at 1920×1080 and captured a combat frame. The screenshot
+   showed the selected-unit card, 03 alive hostile count, visible projectile
+   dot, two `-36` floaters and top-right/bottom-right HUD panels with no
+   runtime errors (player exited 0; build 0 errors).
 - **Move orders**: selecting a mobile human unit (MoveSpeed >0) then clicking an
    empty lawn cell issues `OrderUnitMove` — checks phase, friendly occupancy,
    corpses, rot and movement lock; computes duration `max(0.12, distance/speed)`

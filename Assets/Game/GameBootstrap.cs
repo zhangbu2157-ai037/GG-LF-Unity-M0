@@ -24,7 +24,7 @@ public sealed class GameBootstrap : MonoBehaviour
         { CardId.OilWell, "石油矿井" }, { CardId.Infantry, "动员步兵" }, { CardId.Sniper, "狙击手" },
         { CardId.ElecAmp, "电能增幅器" }, { CardId.ShieldTroop, "电磁护盾兵" },
         { CardId.SpaceAcc, "空间蓄能器" }, { CardId.Marker, "标记观察者" },
-        { CardId.Frequency, "频域观察者" }, { CardId.PhaseAnchor, "相位锚" },
+        { CardId.Frequency, "频域观察者" }, { CardId.PhaseAnchor, "相位锚" }, { CardId.ObsNode, "观测节点(门)" }, { CardId.SpaceObserver, "空间观察者" },
     };
     private static readonly Dictionary<CardId, string> Short = new Dictionary<CardId, string>
     {
@@ -33,7 +33,7 @@ public sealed class GameBootstrap : MonoBehaviour
         { CardId.OilWell, "矿井" }, { CardId.Infantry, "步兵" }, { CardId.Sniper, "狙击" },
         { CardId.ElecAmp, "电增" }, { CardId.ShieldTroop, "护盾" },
         { CardId.SpaceAcc, "蓄能" }, { CardId.Marker, "标记" },
-        { CardId.Frequency, "频域" }, { CardId.PhaseAnchor, "相锚" },
+        { CardId.Frequency, "频域" }, { CardId.PhaseAnchor, "相锚" }, { CardId.ObsNode, "节点" }, { CardId.SpaceObserver, "空间" },
     };
 
     private void Start()

@@ -8,14 +8,14 @@ namespace GeneGearSim
     {
         SymAmp, Sprout, WoodWall, PurgeSpore, VineWeaver,          // 共生
         OilWell, Infantry, Sniper, ElecAmp, ShieldTroop,            // 方舟
-        SpaceAcc, Marker, Frequency, PhaseAnchor                    // 观测
+        SpaceAcc, Marker, Frequency, PhaseAnchor, ObsNode, SpaceObserver // 观测
     }
     public enum EnemyKind { Prion, Virus, GearHost }
     public enum Phase { Playing, Won, Lost }
 
     public struct Command
     {
-        public int Tick; public CardId Card; public int Col; public int Row; public int ModIndex;
+        public int Tick; public CardId Card; public int Col; public int Row; public int ModIndex; public int Value;
         public static Command Deploy(int tick, CardId c, int col, int row)
         { return new Command { Tick = tick, Card = c, Col = col, Row = row, ModIndex = -1 }; }
         public static Command Equip(int tick, int modIndex, int col, int row)
@@ -23,6 +23,12 @@ namespace GeneGearSim
         // ModIndex -2 = 回收可重部署单位（保留生命/改造进备战席）
         public static Command Recall(int tick, int col, int row)
         { return new Command { Tick = tick, ModIndex = -2, Col = col, Row = row }; }
+        // 观测节点部署并手动编号（M1.5 简化：格子放置代替边线，编号决定配对）
+        public static Command DeployGate(int tick, int col, int row, int gateNumber)
+        { return new Command { Tick = tick, Card = CardId.ObsNode, Col = col, Row = row, ModIndex = -1, Value = gateNumber }; }
+        // ModIndex -3 = 修改已有观测节点编号
+        public static Command RenumberGate(int tick, int col, int row, int gateNumber)
+        { return new Command { Tick = tick, ModIndex = -3, Col = col, Row = row, Value = gateNumber }; }
     }
 
     public sealed class Unit
@@ -30,6 +36,7 @@ namespace GeneGearSim
         public CardId Card; public int Col, Row; public double Hp, MaxHp, CooldownLeft;
         public string ModG, ModM; public int Stability = 100;
         public double Shield; public double PhaseTimer; public bool Phased;
+        public int GateNumber; public bool GateOpen = true; public double MirrorTimer;
         public bool Alive { get { return Hp > 0; } }
     }
 
@@ -40,6 +47,7 @@ namespace GeneGearSim
         public int CoreDmg; public List<string> Inherited = new List<string>();
         public double EatLeft = -1; public Unit EatTarget;
         public double Stability = 100; public double MarkLeft; public double StunLeft; public double SlowLeft;
+        public double PortalCooldown; public double GravityAcc;
         public bool Alive { get { return Hp > 0; } }
     }
 
@@ -74,6 +82,29 @@ namespace GeneGearSim
         // Web 参考波次总量（10 波）；单协议取前 6 波。待机器人验证。
         private static readonly int[] WaveCounts = { 2, 4, 10, 14, 22, 33, 51, 78, 121, 190 };
 
+        // 无尽地图扩张表（路线图：5x7 开局，逐级扩至 15x15 后锁定）；返回 (rows, cols)
+        public static void EndlessMapSize(int wave, out int rows, out int cols)
+        {
+            if (wave >= 87) { rows = 15; cols = 15; }
+            else if (wave >= 77) { rows = 13; cols = 15; }
+            else if (wave >= 67) { rows = 13; cols = 13; }
+            else if (wave >= 57) { rows = 11; cols = 13; }
+            else if (wave >= 47) { rows = 11; cols = 11; }
+            else if (wave >= 37) { rows = 9; cols = 11; }
+            else if (wave >= 27) { rows = 9; cols = 9; }
+            else if (wave >= 17) { rows = 7; cols = 9; }
+            else if (wave >= 7) { rows = 7; cols = 7; }
+            else { rows = 5; cols = 7; }
+        }
+        // 无尽波次敌量：10 波内用表，之后按 1.55 倍递推（待验证）
+        public static int WaveEnemyCount(int wave)
+        {
+            if (wave <= 10) return WaveCounts[Math.Max(1, wave) - 1];
+            double n = WaveCounts[9];
+            for (int w = 11; w <= wave; w++) n *= 1.55;
+            return (int)Math.Round(n);
+        }
+
         public int ELevel { get { int n = 0; foreach (var u in Units) if (u.Alive && u.Card == CardId.ElecAmp) n++; return n; } }
 
         public static bool CardInMode(ProtocolMode m, CardId c)
@@ -93,11 +124,11 @@ namespace GeneGearSim
             switch (c)
             {
                 case CardId.Sprout: return 20; case CardId.VineWeaver: return 100;
-                case CardId.OilWell: return 100; case CardId.Infantry: return 50;
-                case CardId.Sniper: return 100; case CardId.ElecAmp: return 500;
-                case CardId.ShieldTroop: return 100; case CardId.SpaceAcc: return 50;
+                case CardId.OilWell: return 75; case CardId.Infantry: return 35;
+                case CardId.Sniper: return 100; case CardId.ElecAmp: return 300;
+                case CardId.ShieldTroop: return 75; case CardId.SpaceAcc: return 50;
                 case CardId.Marker: return 50; case CardId.Frequency: return 100;
-                case CardId.PhaseAnchor: return 100; default: return 50;
+                case CardId.PhaseAnchor: return 100; case CardId.ObsNode: return 50; case CardId.SpaceObserver: return 200; default: return 50;
             }
         }
         public static double Cooldown(CardId c)
@@ -106,10 +137,10 @@ namespace GeneGearSim
             {
                 case CardId.WoodWall: return 30; case CardId.PurgeSpore: return 10;
                 case CardId.VineWeaver: return 15; case CardId.OilWell: return 12;
-                case CardId.Infantry: return 5; case CardId.Sniper: return 12;
+                case CardId.Infantry: return 4; case CardId.Sniper: return 8;
                 case CardId.ElecAmp: return 30; case CardId.ShieldTroop: return 15;
                 case CardId.SpaceAcc: return 12; case CardId.Marker: return 5;
-                case CardId.Frequency: return 10; case CardId.PhaseAnchor: return 12;
+                case CardId.Frequency: return 10; case CardId.PhaseAnchor: return 12; case CardId.ObsNode: return 0; case CardId.SpaceObserver: return 20;
                 default: return 6;
             }
         }
@@ -122,7 +153,7 @@ namespace GeneGearSim
                 case CardId.Infantry: return 300; case CardId.Sniper: return 300;
                 case CardId.ElecAmp: return 600; case CardId.ShieldTroop: return 1500;
                 case CardId.SpaceAcc: return 300; case CardId.Marker: return 300;
-                case CardId.Frequency: return 300; case CardId.PhaseAnchor: return 900;
+                case CardId.Frequency: return 300; case CardId.PhaseAnchor: return 900; case CardId.ObsNode: return 300; case CardId.SpaceObserver: return 300;
                 default: return 100;
             }
         }
@@ -156,7 +187,7 @@ namespace GeneGearSim
         public bool Apply(Command cmd)
         {
             if (Phase != Phase.Playing) return false;
-            bool ok = cmd.ModIndex == -2 ? Recall(cmd) : cmd.ModIndex >= 0 ? Equip(cmd) : Deploy(cmd);
+            bool ok = cmd.ModIndex == -2 ? Recall(cmd) : cmd.ModIndex == -3 ? Renumber(cmd) : cmd.ModIndex >= 0 ? Equip(cmd) : Deploy(cmd);
             if (ok) CommandLog.Add(cmd);
             return ok;
         }
@@ -166,6 +197,14 @@ namespace GeneGearSim
             var u = UnitAt(cmd.Col, cmd.Row);
             if (u == null || !Redeployable(u.Card) || u.Stability <= 30) return false; // 过载不可进备战席
             Units.Remove(u); Bench.Add(u);
+            return true;
+        }
+
+        private bool Renumber(Command cmd)
+        {
+            var u = UnitAt(cmd.Col, cmd.Row);
+            if (u == null || u.Card != CardId.ObsNode) return false;
+            u.GateNumber = cmd.Value; u.GateOpen = true;
             return true;
         }
 
@@ -194,7 +233,7 @@ namespace GeneGearSim
                     b.Col = cmd.Col; b.Row = cmd.Row; Units.Add(b); return true;
                 }
             double hp = BaseHp(cmd.Card);
-            Units.Add(new Unit { Card = cmd.Card, Col = cmd.Col, Row = cmd.Row, Hp = hp, MaxHp = hp });
+            Units.Add(new Unit { Card = cmd.Card, Col = cmd.Col, Row = cmd.Row, Hp = hp, MaxHp = hp, GateNumber = cmd.Value });
             return true;
         }
 
@@ -264,7 +303,16 @@ namespace GeneGearSim
                 else if (u.Card == CardId.ElecAmp) income -= 1.0;
                 else if (u.Card == CardId.SpaceAcc) income += 3.0;
             }
-            Energy += income * Dt;
+            // 传送门负载：每道开启的门 2 能量/s（路线图基线）；能量不足安全关闭
+            int openGates = 0;
+            foreach (var u in Units) if (u.Alive && u.Card == CardId.ObsNode && u.GateOpen) openGates++;
+            double gateLoad = openGates * 2.0;
+            if (gateLoad > 0 && Energy + income * Dt < gateLoad * Dt)
+            {
+                foreach (var u in Units) if (u.Card == CardId.ObsNode) u.GateOpen = false;
+                Energy = Math.Max(0, Energy + income * Dt);
+            }
+            else Energy += (income - gateLoad) * Dt;
             foreach (CardId c in new List<CardId>(CardCooldown.Keys))
                 if (CardCooldown[c] > 0) CardCooldown[c] = Math.Max(0, CardCooldown[c] - Dt);
 
@@ -284,8 +332,8 @@ namespace GeneGearSim
                 {
                     case CardId.Sprout: range = 2.5; dmg = 30 + 5 * SymbiosisLevel(u); interval = 3.0 / (1 + .1 * SymbiosisLevel(u)); break;
                     case CardId.VineWeaver: range = 2.5; dmg = 30 + 10 * SymbiosisLevel(u); interval = 1.0; break;
-                    case CardId.Infantry: range = 2.5; dmg = 30 * (1 + .15 * E); interval = 2.0 / (1 + .1 * E); break;
-                    case CardId.Sniper: range = 6; dmg = 300 * (1 + .15 * E); interval = 6.67 / (1 + .1 * E); break;
+                    case CardId.Infantry: range = 2.5; dmg = 45 * (1 + .15 * E); interval = 1.6 / (1 + .1 * E); break;
+                    case CardId.Sniper: range = 6; dmg = 350 * (1 + .15 * E); interval = 5.0 / (1 + .1 * E); break;
                     case CardId.Marker: range = 5; dmg = 30; interval = 1.0; break;
                     case CardId.Frequency: range = 5; dmg = 0; interval = 1.0; break;
                     default: continue;
@@ -326,6 +374,50 @@ namespace GeneGearSim
                     foreach (var e in Enemies)
                         if (e.Alive && Math.Abs(e.Row - u.Row) <= 1 && Math.Abs(e.X - u.Col) <= 1.5)
                             DamageEnemy(e, 40);
+            }
+
+            // M1.5 空间原型：传送门改道 / 引力聚行 / 双面镜投影
+            foreach (var e in Enemies)
+            {
+                if (!e.Alive) continue;
+                if (e.PortalCooldown > 0) e.PortalCooldown -= Dt;
+                int ecell = (int)Math.Floor(e.X);
+                if (e.PortalCooldown <= 0 && ecell >= 0 && ecell < Cols)
+                    foreach (var node in Units)
+                    {
+                        if (!node.Alive || node.Card != CardId.ObsNode || !node.GateOpen) continue;
+                        if (node.Col != ecell || node.Row != e.Row) continue;
+                        foreach (var pair in Units)
+                            if (pair != node && pair.Alive && pair.Card == CardId.ObsNode
+                                && pair.GateOpen && pair.GateNumber == node.GateNumber)
+                            {
+                                e.X = pair.Col + 0.5; e.Row = pair.Row; e.PortalCooldown = 3.0;
+                                break;
+                            }
+                        break;
+                    }
+                foreach (var so in Units)
+                {
+                    if (!so.Alive || so.Card != CardId.SpaceObserver) continue;
+                    if (Math.Abs(e.Row - so.Row) > 2 || Math.Abs(e.X - so.Col) > 3) continue;
+                    // 引力加速度 = 场强/质量：普通(1)约1s聚一行，齿轮宿主(3)约3s抗聚
+                    e.GravityAcc += Dt / Math.Max(0.1, e.Mass);
+                    if (e.GravityAcc >= 1.0 && e.Row != so.Row)
+                    { e.Row += Math.Sign(so.Row - e.Row); e.GravityAcc = 0; }
+                }
+            }
+            // 相位锚双面镜（简化）：友军火力投影每秒打击同行最近敌人，伤害同步本体；
+            // 敌人复制体与本体同伤（投影伤害即本体伤害，不另设复制体血量）
+            foreach (var anchor in Units) if (anchor.Alive && anchor.Card == CardId.PhaseAnchor)
+            {
+                anchor.MirrorTimer += Dt;
+                if (anchor.MirrorTimer < 1.0) continue;
+                anchor.MirrorTimer = 0;
+                Enemy nearest = null;
+                foreach (var e in Enemies)
+                    if (e.Alive && e.Row == anchor.Row && Math.Abs(e.X - anchor.Col) <= 4)
+                        if (nearest == null || e.X < nearest.X) nearest = e;
+                if (nearest != null) DamageEnemy(nearest, 30);
             }
 
             foreach (var e in Enemies)
@@ -395,7 +487,7 @@ namespace GeneGearSim
         {
             long h = Tick * 1000003L + Wave * 1009 + Core * 101 + Parts + (int)Mode * 7919;
             h += (long)(Energy * 100);
-            foreach (var u in Units) h += (long)(u.Hp * 10) + u.Col * 31 + u.Row * 7 + (int)u.Card * 131;
+            foreach (var u in Units) h += (long)(u.Hp * 10) + u.Col * 31 + u.Row * 7 + (int)u.Card * 131 + u.GateNumber * 17 + (u.GateOpen ? 1 : 0);
             foreach (var e in Enemies) h += (long)(e.Hp * 10 + e.X * 100) + e.Row * 13;
             return h.ToString();
         }

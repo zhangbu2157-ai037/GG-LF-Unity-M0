@@ -2711,6 +2711,50 @@ namespace GeneGearSim.Canonical
             RefreshPlantSynergy();
         }
 
+        private bool MoveDestinationBlocked(CanonicalUnit unit, int row, int col)
+        {
+            if (!InBounds(row, col, Rows, Cols)) return true;
+            var other = UnitAtCell(row, col);
+            if (other != null && other != unit) return true;
+            foreach (var walker in Units)
+            {
+                if (walker == unit || !walker.Alive || walker.MoveDuration <= 0 || walker.MovePath.Count == 0) continue;
+                var end = walker.MovePath[walker.MovePath.Count - 1];
+                if ((int)Math.Floor(end.Row + .5) == row && (int)Math.Floor(end.Col + .5) == col) return true;
+            }
+            foreach (var corpse in Corpses)
+                if (corpse.Row == row && corpse.Col == col) return true;
+            bool allowPrion = FactionHas("human") && unit.Def.CorruptDeployE > 0
+                && ELevel >= (int)unit.Def.CorruptDeployE;
+            return Cells[row, col].Prion && !allowPrion;
+        }
+
+        private bool FindNearestFreeMoveCell(CanonicalUnit unit, int targetRow, int targetCol,
+            out int bestRow, out int bestCol)
+        {
+            bestRow = bestCol = -1;
+            double bestDistance = double.MaxValue;
+            for (int row = 0; row < Rows; row++)
+                for (int col = 0; col < Cols; col++)
+                {
+                    if (row == targetRow && col == targetCol) continue;
+                    bool enemyClaimed = false;
+                    foreach (var e in Enemies)
+                        if (e.Alive && e.Row == row && Math.Abs(e.ColF - col) < .8) { enemyClaimed = true; break; }
+                    if (enemyClaimed) continue;
+                    double dr = row - targetRow, dc = col - targetCol;
+                    double distance = Math.Sqrt(dr * dr + dc * dc);
+                    if (distance > bestDistance + 1e-9) continue;
+                    if (MoveDestinationBlocked(unit, row, col)) continue;
+                    if (distance < bestDistance - 1e-9)
+                    {
+                        bestDistance = distance;
+                        bestRow = row; bestCol = col;
+                    }
+                }
+            return bestRow >= 0;
+        }
+
         private void UpdateUnitMovement(CanonicalUnit unit)
         {
             if (unit.MoveDuration <= 0) return;
@@ -2718,6 +2762,22 @@ namespace GeneGearSim.Canonical
             double t = Math.Min(1, elapsed / unit.MoveDuration);
             var pos = MoveVisualPoint(unit, t);
             SyncUnitCellToMovePosition(unit, pos.Row, pos.Col);
+            if (unit.MovePath.Count > 0)
+            {
+                var end = unit.MovePath[unit.MovePath.Count - 1];
+                int destRow = (int)Math.Floor(end.Row + .5);
+                int destCol = (int)Math.Floor(end.Col + .5);
+                if (MoveDestinationBlocked(unit, destRow, destCol))
+                {
+                    int freeRow, freeCol;
+                    unit.MoveDuration = 0;
+                    if (FindNearestFreeMoveCell(unit, destRow, destCol, out freeRow, out freeCol)
+                        && OrderUnitMove(unit.Id, freeRow, freeCol)) return;
+                    unit.MovePath.Clear();
+                    RefreshPlantSynergy();
+                    return;
+                }
+            }
             if (t >= 1 - 1e-12)
             {
                 int endRow = (int)Math.Floor(pos.Row + .5), endCol = (int)Math.Floor(pos.Col + .5);
@@ -2757,6 +2817,14 @@ namespace GeneGearSim.Canonical
                     && ELevel >= (int)unit.Def.CorruptDeployE;
                 if (Cells[cell[0], cell[1]].Prion && !allowPrion)
                 { LastError = "该格已被腐化"; return false; }
+            }
+            foreach (var walker in Units)
+            {
+                if (walker == unit || !walker.Alive || walker.MoveDuration <= 0 || walker.MovePath.Count == 0) continue;
+                var end = walker.MovePath[walker.MovePath.Count - 1];
+                int endRow = (int)Math.Floor(end.Row + .5), endCol = (int)Math.Floor(end.Col + .5);
+                if (Math.Abs(endRow - row) < size && Math.Abs(endCol - col) < size)
+                { LastError = "该格已被其他友方单位预定"; return false; }
             }
             int fromRow = unit.Row, fromCol = unit.Col;
             double direct = Math.Sqrt((row - fromRow) * (row - fromRow) + (col - fromCol) * (col - fromCol));

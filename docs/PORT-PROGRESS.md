@@ -363,10 +363,12 @@ still drives unconverted protocols; the Web-rule engine lives in
    candidate cells. Row/Col therefore move in real time through intermediate
    cells, and the unit remains combat-capable at those positions. Paths are
    saved, shifted by board expansion, cleared on recall, and the renderer
-   follows the same polyline. If the destination is claimed while walking the
-   native unit stops safely at its last free cell (Web reroutes to a nearby
-   free cell); that reroute is still open.
-- Unity EditMode suite: 92 tests, all green (legacy + canonical).
+   follows the same polyline. If the destination is claimed while walking,
+   the unit picks the nearest free cell (excluding enemy-held fallback cells)
+   and restarts its path from the newly synced current cell; new orders also
+   reject a destination already reserved by another walker. The reroute starts
+   from the integer current cell rather than a fractional anchor.
+- Unity EditMode suite: 93 tests, all green (legacy + canonical).
 - **Latest player launch sanity**: rebuilt the native player with the
    mixed-tech instability, blocked-time hunger, immune-reality, rewind-charm
    and per-source shield changes (0 compile errors). The player stayed alive on

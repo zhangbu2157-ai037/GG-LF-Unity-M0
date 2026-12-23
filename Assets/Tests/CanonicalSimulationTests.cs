@@ -1763,4 +1763,24 @@ public sealed class CanonicalSimulationTests
         var mid = CanonicalSimulation.MoveVisualPoint(u, .5);
         Assert.IsTrue(Math.Abs(mid.Row - 4) > 1e-6 || Math.Abs(mid.Col - 1) > 1e-6);
     }
+
+    [Test]
+    public void MidWalkDestinationClaimReroutesToNearestFreeCell()
+    {
+        var s = HumanBoard();
+        Assert.IsTrue(s.TryDeploy("ark_oil", 2, 2));
+        Assert.IsTrue(s.TryDeploy("ark_infantry", 3, 0));
+        var unit = s.UnitAtCell(3, 0);
+        Assert.IsTrue(s.OrderUnitMove(unit.Id, 3, 2));
+        var slot = s.Cards.First(c => c.DefId == "ark_infantry");
+        slot.Cooldown = 0;
+        Assert.IsTrue(s.TryDeploy("ark_infantry", 3, 2));
+        s.Update(0.05);
+        var end = unit.MovePath[unit.MovePath.Count - 1];
+        Assert.AreEqual(1, end.Col, 1e-9);
+        Assert.AreEqual(3, end.Row, 1e-9);
+        for (int i = 0; i < 50; i++) s.Update(0.05);
+        Assert.AreEqual(3, unit.Row);
+        Assert.AreEqual(1, unit.Col);
+    }
 }

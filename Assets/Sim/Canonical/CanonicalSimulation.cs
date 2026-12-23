@@ -2701,35 +2701,8 @@ namespace GeneGearSim.Canonical
             if (Math.Abs(e.DriftCol) > 1e-12) e.DriftCol *= Math.Exp(-6 * step);
             if (e.Def.ControlImmune) { e.DriftRow = 0; e.DriftCol = 0; return; }
             if (!FactionHas("third")) return;
-            double accRow = 0, accCol = 0;
-            foreach (var u in Units)
-            {
-                if (!u.Alive || !u.EnergyActive) continue;
-                if (u.Ability == "obs_gravity")
-                {
-                    double radius = u.Def.GravityRadius > 0 ? u.Def.GravityRadius : 2;
-                    if (Math.Abs(e.Row - u.Row) > radius || Math.Abs(e.ColF - u.Col) > radius) continue;
-                    double pull = (u.Def.Pull > 0 ? u.Def.Pull : .7) * 6;
-                    accRow += (u.Row - e.PosRow) * pull;
-                    accCol += (u.Col - e.ColF) * pull;
-                }
-                else if (u.Ability == "obs_space")
-                {
-                    bool inRange = u.ObsSpace
-                        ? Math.Abs(e.Row - u.Row) <= (u.Def.SpaceRowRadius > 0 ? u.Def.SpaceRowRadius : 2)
-                        : Math.Abs(e.Row - u.Row) <= (u.Def.AreaRadius > 0 ? u.Def.AreaRadius : 2)
-                            && Math.Abs(e.ColF - u.Col) <= (u.Def.AreaRadius > 0 ? u.Def.AreaRadius : 2);
-                    if (!inRange) continue;
-                    accRow += (u.Row - e.PosRow) * (u.Def.Pull > 0 ? u.Def.Pull : .8) * 6;
-                }
-            }
-            foreach (var lens in GravityLensFields)
-            {
-                if (lens.ExpiresAt <= Time) continue;
-                if (Math.Abs(e.Row - lens.Row) > 2 || Math.Abs(e.ColF - lens.Col) > 2) continue;
-                accRow += (lens.Row - e.PosRow) * .6 * 6;
-                accCol += (lens.Col - e.ColF) * .6 * 6;
-            }
+            double accRow, accCol;
+            SampleSpatialAcceleration(e.PosRow, e.ColF, out accRow, out accCol);
             if (Math.Abs(accRow) < 1e-12 && Math.Abs(accCol) < 1e-12) return;
             e.DriftRow += accRow * step;
             e.DriftCol += accCol * step;
@@ -2747,6 +2720,68 @@ namespace GeneGearSim.Canonical
             e.PosRow = Math.Max(0, Math.Min(Rows - 1, e.PosRow + e.DriftRow * step));
             e.ColF = Math.Max(-.6, Math.Min(Cols + .6, e.ColF + e.DriftCol * step));
             e.Row = (int)Math.Floor(e.PosRow + .5);
+        }
+
+        private void AddSpatialCellAcceleration(int row, int col, ref double accRow, ref double accCol)
+        {
+            foreach (var u in Units)
+            {
+                if (!u.Alive || !u.EnergyActive) continue;
+                if (u.Ability == "obs_gravity")
+                {
+                    double radius = u.Def.GravityRadius > 0 ? u.Def.GravityRadius : 2;
+                    if (Math.Abs(row - u.Row) > radius || Math.Abs(col - u.Col) > radius) continue;
+                    double pull = (u.Def.Pull > 0 ? u.Def.Pull : .7) * 6;
+                    accRow += (u.Row - row) * pull;
+                    accCol += (u.Col - col) * pull;
+                }
+                else if (u.Ability == "obs_space")
+                {
+                    int centerRow = Math.Max(0, Math.Min(Rows - 1, u.Row));
+                    int centerCol = Math.Max(0, Math.Min(Cols - 1, u.Col));
+                    bool inRange;
+                    if (u.ObsSpace)
+                    {
+                        double rr = u.Def.SpaceRowRadius > 0 ? u.Def.SpaceRowRadius : 2;
+                        inRange = row >= centerRow - rr && row <= centerRow + rr;
+                    }
+                    else
+                    {
+                        double rr = u.Def.AreaRadius > 0 ? u.Def.AreaRadius : 2;
+                        inRange = Math.Abs(row - centerRow) <= rr && Math.Abs(col - centerCol) <= rr;
+                    }
+                    if (!inRange) continue;
+                    accRow += (centerRow - row) * (u.Def.Pull > 0 ? u.Def.Pull : .8) * 6;
+                }
+            }
+            foreach (var lens in GravityLensFields)
+            {
+                if (lens.ExpiresAt <= Time) continue;
+                if (Math.Abs(row - lens.Row) > 2 || Math.Abs(col - lens.Col) > 2) continue;
+                accRow += (lens.Row - row) * .6 * 6;
+                accCol += (lens.Col - col) * .6 * 6;
+            }
+        }
+
+        private void SampleSpatialAcceleration(double row, double col, out double accRow, out double accCol)
+        {
+            accRow = 0; accCol = 0;
+            int cellRow = (int)Math.Floor(row + .5), cellCol = (int)Math.Floor(col + .5);
+            if (cellRow < 0 || cellRow >= Rows || cellCol < 0 || cellCol >= Cols) return;
+            double r = Math.Max(0, Math.Min(Rows - 1, row));
+            double c = Math.Max(0, Math.Min(Cols - 1, col));
+            int r0 = (int)Math.Floor(r), c0 = (int)Math.Floor(c);
+            int r1 = Math.Min(Rows - 1, r0 + 1), c1 = Math.Min(Cols - 1, c0 + 1);
+            double tr = r - r0, tc = c - c0;
+            double ar00 = 0, ac00 = 0, ar10 = 0, ac10 = 0, ar01 = 0, ac01 = 0, ar11 = 0, ac11 = 0;
+            AddSpatialCellAcceleration(r0, c0, ref ar00, ref ac00);
+            AddSpatialCellAcceleration(r1, c0, ref ar10, ref ac10);
+            AddSpatialCellAcceleration(r0, c1, ref ar01, ref ac01);
+            AddSpatialCellAcceleration(r1, c1, ref ar11, ref ac11);
+            accRow = ar00 * (1 - tr) * (1 - tc) + ar10 * tr * (1 - tc)
+                + ar01 * (1 - tr) * tc + ar11 * tr * tc;
+            accCol = ac00 * (1 - tr) * (1 - tc) + ac10 * tr * (1 - tc)
+                + ac01 * (1 - tr) * tc + ac11 * tr * tc;
         }
 
         private bool InsideSpatialCore(CanonicalEnemy e)

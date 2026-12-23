@@ -64,10 +64,10 @@ with "Web parity".
    texture art / corruption stage styling.
 2. **Sandbox/codex**: Web's codex arena (`createSandbox`/`stepSandbox`) and its
    observation report/UI are not ported.
-3. **Movement / fields**: no step-corner path following or mid-walk rerouting;
-   gravity controller/lens/space now feed a shared two-axis acceleration/drift
-   model, but acceleration is sampled directly at the enemy position rather
-   than Web's cell-grid bilinear field; spatial envelopes are approximate.
+3. **Movement / fields**: no step-corner path following or mid-walk rerouting.
+   The shared controller/lens/space field now uses cell-grid bilinear sampling
+   and two-axis drift; wider stance-driven spatial attack envelopes remain
+   approximate.
 4. **Remaining rule edges**: corruption/rot interaction edge cases; full
    spatial attack envelopes; any mechanics only covered by Web tests not yet
    separately ported.

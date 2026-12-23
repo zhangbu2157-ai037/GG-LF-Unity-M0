@@ -332,12 +332,12 @@ still drives unconverted protocols; the Web-rule engine lives in
    contribution room does not refill when the shield pool is damaged. Grants
    remain additive across different shieldmen, and the ledger round-trips in
    saves. Added cap and save round-trip tests.
-- **Unified gravity acceleration (source-sum)**: gravity controllers and
-   gravity-lens fields now contribute row+column acceleration into DriftRow/
-   DriftCol alongside spatial observers. Both axes use exponential drag 6/s,
-   combined drift cap 3, and outside a core limit forward drift to 50% of walk
-   speed. Direct ColF pulls were removed; DriftCol is saved/restored. This is
-   direct source-sum acceleration, not yet Web's cell-grid bilinear sampling.
+- **Unified bilinear spatial field**: gravity controllers, gravity lenses and
+   spatial observers now contribute to a per-cell row+column acceleration field;
+   enemies sample it with Web's bilinear interpolation (clamped to the board
+   lattice), integrate DriftRow/DriftCol with drag 6/s, combined cap 3, and
+   outside a core limit forward drift to 50% of walk speed. Direct ColF pulls
+   were removed; DriftCol is saved/restored and drift clears on both axes.
    Added a controller row+column drift test.
 - Unity EditMode suite: 90 tests, all green (legacy + canonical).
 - **Latest player launch sanity**: rebuilt the native player with the
@@ -373,8 +373,7 @@ still drives unconverted protocols; the Web-rule engine lives in
    move orders use a destination slide rather than cell-corner path animation.
 - Arkfall remaining riders: corruption/rot interaction edge cases and other
    rules covered only by Web tests.
-- Observer exact riders: full stance-driven spatial attack envelopes and
-   bilinear spatial-field sampling details.
+- Observer exact riders: full stance-driven spatial attack envelopes.
 - Remaining profile gaps (exact SVG crack art), sandbox/codex and full UI/art
    parity.
 

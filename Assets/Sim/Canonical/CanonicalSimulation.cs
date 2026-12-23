@@ -2616,13 +2616,14 @@ namespace GeneGearSim.Canonical
             points.Add(point);
         }
 
-        private static List<MovePoint> BuildMovePath(int fromRow, int fromCol, int toRow, int toCol)
+        private static List<MovePoint> BuildMovePath(double fromRow, double fromCol, int toRow, int toCol)
         {
             var start = new MovePoint(fromRow, fromCol);
+            int originRow = (int)Math.Floor(fromRow + .5), originCol = (int)Math.Floor(fromCol + .5);
             var exits = new MovePoint[]
             {
-                new MovePoint(fromRow - .5, fromCol - .5), new MovePoint(fromRow - .5, fromCol + .5),
-                new MovePoint(fromRow + .5, fromCol + .5), new MovePoint(fromRow + .5, fromCol - .5)
+                new MovePoint(originRow - .5, originCol - .5), new MovePoint(originRow - .5, originCol + .5),
+                new MovePoint(originRow + .5, originCol + .5), new MovePoint(originRow + .5, originCol - .5)
             };
             var entries = new MovePoint[]
             {
@@ -2771,8 +2772,17 @@ namespace GeneGearSim.Canonical
                 {
                     int freeRow, freeCol;
                     unit.MoveDuration = 0;
-                    if (FindNearestFreeMoveCell(unit, destRow, destCol, out freeRow, out freeCol)
-                        && OrderUnitMove(unit.Id, freeRow, freeCol)) return;
+                    if (FindNearestFreeMoveCell(unit, destRow, destCol, out freeRow, out freeCol))
+                    {
+                        unit.MoveFromRow = (int)Math.Floor(pos.Row + .5);
+                        unit.MoveFromCol = (int)Math.Floor(pos.Col + .5);
+                        double directRow = freeRow - pos.Row, directCol = freeCol - pos.Col;
+                        double speed = unit.Def.MoveSpeed > 0 ? unit.Def.MoveSpeed : .5;
+                        unit.MoveStartTime = Time;
+                        unit.MoveDuration = Math.Max(.12, Math.Sqrt(directRow * directRow + directCol * directCol) / speed);
+                        unit.MovePath = BuildMovePath(pos.Row, pos.Col, freeRow, freeCol);
+                        return;
+                    }
                     unit.MovePath.Clear();
                     RefreshPlantSynergy();
                     return;

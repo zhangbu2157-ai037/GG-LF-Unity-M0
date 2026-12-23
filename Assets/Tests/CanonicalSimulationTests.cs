@@ -1779,6 +1779,7 @@ public sealed class CanonicalSimulationTests
         var end = unit.MovePath[unit.MovePath.Count - 1];
         Assert.AreEqual(1, end.Col, 1e-9);
         Assert.AreEqual(3, end.Row, 1e-9);
+        Assert.Greater(Math.Abs(unit.MovePath[0].Row - 3.0) + Math.Abs(unit.MovePath[0].Col), 1e-6);
         for (int i = 0; i < 50; i++) s.Update(0.05);
         Assert.AreEqual(3, unit.Row);
         Assert.AreEqual(1, unit.Col);

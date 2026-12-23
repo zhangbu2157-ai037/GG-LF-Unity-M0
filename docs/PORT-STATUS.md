@@ -69,10 +69,10 @@ with "Web parity".
    observation report/UI are not ported.
 3. **Movement / fields**: redeploys follow the cell-corner path in real time
    with intermediate Row/Col cell sync and combat, mid-walk rerouting to a
-   nearest free cell, and destination reservation. Reroutes start from the
-   integer current cell instead of a fractional anchor. The shared
-   controller/lens/space field uses cell-grid bilinear sampling and two-axis
-   drift; wider stance-driven spatial attack envelopes remain approximate.
+   nearest free cell from the fractional path anchor, and destination
+   reservation. The shared controller/lens/space field uses cell-grid bilinear
+   sampling and two-axis drift; wider stance-driven spatial attack envelopes
+   remain approximate.
 4. **Remaining rule edges**: corruption/rot interaction edge cases; full
    spatial attack envelopes; any mechanics only covered by Web tests not yet
    separately ported.

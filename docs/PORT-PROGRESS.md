@@ -366,8 +366,10 @@ still drives unconverted protocols; the Web-rule engine lives in
    follows the same polyline. If the destination is claimed while walking,
    the unit picks the nearest free cell (excluding enemy-held fallback cells)
    and restarts its path from the newly synced current cell; new orders also
-   reject a destination already reserved by another walker. The reroute starts
-   from the integer current cell rather than a fractional anchor.
+   reject a destination already reserved by another walker. The rerouted path
+   now starts at the exact fractional position on the old polyline (the test
+   asserts a non-integer start point), and its duration is measured from that
+   anchor.
 - Unity EditMode suite: 93 tests, all green (legacy + canonical).
 - **Latest player launch sanity**: rebuilt the native player with the
    mixed-tech instability, blocked-time hunger, immune-reality, rewind-charm

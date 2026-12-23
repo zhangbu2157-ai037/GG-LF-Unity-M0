@@ -246,6 +246,10 @@ still drives unconverted protocols; the Web-rule engine lives in
    proportional red tint/cracks, the editable profile field and 01/02/03 slot
    buttons were present, and all four faction cards rendered their progress
    readouts. Build exited 0, player exited 0.
+- **Help overlay copy audit**: removed claims for unimplemented zoom/pan and
+   the full corrupted protocol entry; fired help now describes the real
+   controls (including 1–6, Enter, F) and the actual 5×5→15×15 endless growth
+   and energy-mote pickup. The 08 section references the real war-log/bench UI.
 - **Radiance trooper waves**: `ark_rad` now selects the nearest enemy in its
    circular range and spawns a wave anchored at cast time: starts radius 0.5,
    grows 2.0 cells/s to range, damage ticks every 0.25s and each enemy is hit
@@ -255,15 +259,15 @@ still drives unconverted protocols; the Web-rule engine lives in
 
 ## Not yet in canonical engine
 
+- Authoritative current audit (including resolved items): `docs/PORT-STATUS.md`.
 - Full acceleration fields for gravity controllers/lenses and path re-routing;
    move orders use a destination slide rather than cell-corner path animation.
 - Arkfall exact riders: exact shield source caps and corruption/rot
    interaction edge cases.
 - Observer exact riders: full stance-driven spatial attack envelopes and
    bilinear spatial-field sampling details.
-- Full Web profile system (multiple named 守备者 saves, energyCollected and
-   other remaining score terms, corruption title cracks), sandbox, art and
-   full UI parity.
+- Remaining profile gaps (variable lawn numbers, exact SVG crack art), sandbox/
+   codex, remaining score terms and full UI/art parity.
 
 ## Next order
 

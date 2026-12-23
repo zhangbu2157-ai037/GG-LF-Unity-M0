@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
+using UnityEngine;
 using GeneGearSim;
 using GeneGearSim.Canonical;
 
@@ -1068,5 +1069,29 @@ public sealed class CanonicalSimulationTests
         var plant = RootedPlantBoard();
         Assert.IsTrue(plant.TryDeploy("sym_amp", 3, 3));
         Assert.IsFalse(plant.OrderUnitMove(plant.UnitAtCell(3, 3).Id, 1, 1));
+    }
+
+    [Test]
+    public void TitleProgressCountsWinsAndUnlocksChaosOnlyAfterThreeProtocols()
+    {
+        string[] factions = { "plant", "human", "third", "chaos" };
+        int[] savedWins = new int[4];
+        for (int i = 0; i < 4; i++) savedWins[i] = TitleProgress.Wins(factions[i]);
+        try
+        {
+            for (int i = 0; i < 4; i++) PlayerPrefs.SetInt("gg_progress_wins_" + factions[i], 0);
+            Assert.IsFalse(TitleProgress.ChaosUnlocked);
+            TitleProgress.RecordWin("plant");
+            TitleProgress.RecordWin("human");
+            Assert.IsFalse(TitleProgress.ChaosUnlocked);
+            TitleProgress.RecordWin("third");
+            Assert.IsTrue(TitleProgress.ChaosUnlocked);
+            Assert.AreEqual(1, TitleProgress.Wins("third"));
+        }
+        finally
+        {
+            for (int i = 0; i < 4; i++) PlayerPrefs.SetInt("gg_progress_wins_" + factions[i], savedWins[i]);
+            PlayerPrefs.Save();
+        }
     }
 }

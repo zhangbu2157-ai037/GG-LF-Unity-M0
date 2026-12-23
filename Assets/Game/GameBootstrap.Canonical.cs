@@ -19,6 +19,7 @@ public sealed partial class GameBootstrap
     private int canonBenchUnitId = -1;
     private int canonSavedCleared;
     private SimPhase canonSavedPhase;
+    private bool canonResultRecorded;
     private static Texture2D canonDiamond;
     private static Texture2D glyphAtlas;
     private static Dictionary<string, int> glyphCells;
@@ -43,6 +44,7 @@ public sealed partial class GameBootstrap
         CanonicalSaveSystem.Clear();
         canonSavedCleared = 0;
         canonSavedPhase = SimPhase.Prep;
+        canonResultRecorded = false;
         canonCardArmed = true;
         canonSelectedCard = canon.Cards.Count > 0 ? canon.Cards[0].DefId : "sym_amp";
         canonPendingMod = null;
@@ -93,6 +95,7 @@ public sealed partial class GameBootstrap
         else mode = ProtocolMode.Symbiosis;
         canonSavedCleared = canon.ClearedWave;
         canonSavedPhase = canon.Phase;
+        canonResultRecorded = canon.Phase == SimPhase.Won || canon.Phase == SimPhase.Lost;
         if (modelRoot != null) modelRoot.SetActive(false);
         feed.Clear();
         feed.Add("已读取上局存档：" + FactionNames[(int)mode]);

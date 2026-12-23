@@ -143,6 +143,12 @@ public sealed partial class GameBootstrap : MonoBehaviour
                 acc -= (float)CanonicalSimulation.DefaultStep;
             }
             UpdateCanonicalSave();
+            if ((canon.Phase == SimPhase.Won || canon.Phase == SimPhase.Lost) && !canonResultRecorded)
+            {
+                canonResultRecorded = true;
+                if (canon.Phase == SimPhase.Won) TitleProgress.RecordWin(canon.FactionId);
+                else TitleProgress.RecordFail(canon.FactionId);
+            }
             if (canon.Phase == SimPhase.Won && unlockedWave < 2)
             {
                 unlockedWave = 2;
@@ -338,14 +344,18 @@ public sealed partial class GameBootstrap : MonoBehaviour
         {
             var r = new Rect(fx + (i % 2) * (cw + 12), hy + 62 + (i / 2) * (ch + 12), cw, ch);
             bool sel = titleMode == i;
+            bool chaosLocked = i == 3 && !TitleProgress.ChaosUnlocked;
             GglfUi.Box(r, sel ? GglfUi.Panel2 : GglfUi.Panel, sel ? GglfUi.FactionColor(i) : GglfUi.Line);
             GglfUi.Sigil(new Rect(r.x + 14, r.y + 12, 44, 44), i);
             GUI.Label(new Rect(r.x + 66, r.y + 12, cw - 76, 26), FactionNames[i], Sized(GglfUi.H2, 20));
             GUI.Label(new Rect(r.x + 66, r.y + 40, cw - 76, 16), FactionTags[i], GglfUi.Small);
             GUI.Label(new Rect(r.x + 14, r.y + 64, cw - 28, 18), FactionStyle[i], Colored(GglfUi.DimS, GglfUi.FactionColor(i)));
             GUI.Label(new Rect(r.x + 14, r.y + 86, cw - 28, 36), FactionTagline[i], GglfUi.Label);
-            GUI.Label(new Rect(r.x + 14, r.y + 118, cw - 28, 40), FactionBrief[i], GglfUi.Small);
-            if (GUI.Button(r, "", GUIStyle.none)) titleMode = i;
+            if (chaosLocked)
+                GUI.Label(new Rect(r.x + 14, r.y + 118, cw - 28, 40), "未解锁 · 三种协议各通关 1 次", Colored(GglfUi.Small, GglfUi.Danger));
+            else
+                GUI.Label(new Rect(r.x + 14, r.y + 118, cw - 28, 40), FactionBrief[i], GglfUi.Small);
+            if (GUI.Button(r, "", GUIStyle.none) && !chaosLocked) titleMode = i;
         }
         var note = new Rect(fx, hy + 62 + 2 * (ch + 12) + 4, fw, 74);
         GglfUi.Box(note, GglfUi.Panel, GglfUi.Line);

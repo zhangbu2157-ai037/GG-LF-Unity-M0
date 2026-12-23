@@ -136,7 +136,12 @@ still drives unconverted protocols; the Web-rule engine lives in
    and records from/to for a visual slide. The unit stays combat-capable; its
    destination occupancy/attack logic is immediate (no full path re-routing).
    Move fields round-trip through the save snapshot.
-- Unity EditMode suite: 59 tests, all green (legacy + canonical).
+- **Title progression**: per-faction win/fail counters persist in PlayerPrefs
+   (`gg_progress_wins_*`, `gg_progress_fails_*`); canonical wins/fails are
+   recorded exactly once per run (including loaded terminal saves). Chaos is
+   locked on the title until plant, human and third each have >=1 win, with a
+   locked-card explanation; the canonical start guard still enforces it.
+- Unity EditMode suite: 60 tests, all green (legacy + canonical).
 - **Radiance trooper waves**: `ark_rad` now selects the nearest enemy in its
    circular range and spawns a wave anchored at cast time: starts radius 0.5,
    grows 2.0 cells/s to range, damage ticks every 0.25s and each enemy is hit
@@ -152,7 +157,9 @@ still drives unconverted protocols; the Web-rule engine lives in
    interaction edge cases.
 - Observer exact riders: spatial pull fields and full stance-driven spatial
    attack envelopes.
-- Chaos original hidden progression, sandbox, art and full UI parity.
+- Full Web profile system (multiple named 守备者 saves, best score, corruption
+   title cracks), sandbox, art and full UI parity; win/fail counters are only
+   the first progression slice.
 
 ## Next order
 

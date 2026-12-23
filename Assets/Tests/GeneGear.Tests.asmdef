@@ -1,0 +1,13 @@
+{
+  "name": "GeneGear.Tests",
+  "rootNamespace": "GeneGearTests",
+  "references": [
+    "GeneGear.Sim",
+    "UnityEngine.TestRunner",
+    "UnityEditor.TestRunner"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "autoReferenced": true
+}

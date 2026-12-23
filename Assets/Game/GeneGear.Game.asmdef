@@ -1,0 +1,9 @@
+{
+  "name": "GeneGear.Game",
+  "rootNamespace": "GeneGearGame",
+  "references": [
+    "GeneGear.Sim"
+  ],
+  "includePlatforms": [],
+  "autoReferenced": true
+}

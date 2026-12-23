@@ -104,6 +104,13 @@ still drives unconverted protocols; the Web-rule engine lives in
    active curvature aura halves negative energy rates of other units within 2
    cells; active drain >=9 expands EMP targeting from 3x3 to 5x5 (elevated
    curvature drain is ignored under Infinite Energy).
+- **Glyph token presentation**: generated a 35-cell transparent atlas from the
+   Web `glyphIcon` / `enemyIcon` SVG bodies (all 27 card glyphs and 8 enemy
+   types) into `Resources/Art/glyph_atlas.png`; the canonical view now draws
+   circular unit/enemy tokens with faction/elite color, glyph icons, HP bars and
+   inherited counters. The card rail also shows each card's glyph. The diamond
+   board and 5/7/9+ layouts were enlarged to match the Web screenshot scale,
+   with a dark green background and the Web resource labels.
 - Unity EditMode suite: 56 tests, all green (legacy + canonical).
 
 ## Not yet in canonical engine

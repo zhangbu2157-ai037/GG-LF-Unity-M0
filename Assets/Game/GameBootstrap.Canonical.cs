@@ -20,6 +20,9 @@ public sealed partial class GameBootstrap
     private int canonSavedCleared;
     private SimPhase canonSavedPhase;
     private static Texture2D canonDiamond;
+    private static Texture2D glyphAtlas;
+    private static Dictionary<string, int> glyphCells;
+    private static Texture2D canonCircle;
 
     private static bool CanonPlaying(SimPhase p)
     {
@@ -151,7 +154,7 @@ public sealed partial class GameBootstrap
     private void DrawCanonicalGame()
     {
         float W = UiWidth, H = UiHeight;
-        GglfUi.Fill(new Rect(0, 0, W, H), GglfUi.Bg);
+        GglfUi.Fill(new Rect(0, 0, W, H), new Color(.018f, .035f, .028f, 1f));
         bool blocked = showHelp || paused || !CanonPlaying(canon.Phase);
         bool wasEnabled = GUI.enabled;
         if (blocked) GUI.enabled = false;
@@ -176,7 +179,7 @@ public sealed partial class GameBootstrap
         GUI.Label(new Rect(60, 10, 240, 20), "LAWN FRAGMENTS", Bold(GglfUi.Label));
         GUI.Label(new Rect(60, 32, 280, 16), "FIELD OPERATION / " + FactionTags[(int)mode], GglfUi.Small);
         string rate = canon.EnergyPerSecond().ToString("+0.0;-0.0") + "/s";
-        Resource(new Rect(330, 8, 170, 48), "能量 ENERGY", canon.Energy.ToString("0"), rate, GglfUi.Plant);
+        Resource(new Rect(330, 8, 170, 48), "能量变化 ENERGY FLOW", canon.Energy.ToString("0"), rate, GglfUi.Plant);
         Resource(new Rect(512, 8, 170, 48), "核心 CORE", canon.Core.ToString("0"), "/" + canon.CoreMax.ToString("0"), GglfUi.Chaos);
         Resource(new Rect(694, 8, 170, 48), "灰腐 GREY ROT", canon.PrionTotal.ToString(), "格", GglfUi.Danger);
         GUI.Label(new Rect(880, 10, 250, 20), "零件 " + canon.Warehouse.Count + "/" + canon.WarehouseCap
@@ -235,6 +238,72 @@ public sealed partial class GameBootstrap
         GUI.color = prev;
     }
 
+    private static void EnsureGlyphAtlas()
+    {
+        if (glyphCells == null)
+        {
+            glyphCells = new Dictionary<string, int>();
+            string[] keys = {
+                "g:aegis", "g:anchor", "g:arc", "g:bolt", "g:burst", "g:chrono", "g:collapse",
+                "g:cross", "g:curvature", "g:eye", "g:gravity", "g:infinity", "g:link",
+                "g:nexus", "g:node", "g:overcharge", "g:purge", "g:rail", "g:reclaim",
+                "g:roots", "g:shield", "g:shooter", "g:singularity", "g:spore", "g:sterile",
+                "g:target", "g:wave", "e:acid_spitter", "e:biter", "e:blightlord", "e:crawler",
+                "e:gearhost", "e:mod_forger", "e:silencer", "e:wallbreaker"
+            };
+            for (int i = 0; i < keys.Length; i++) glyphCells[keys[i]] = i;
+        }
+        if (glyphAtlas == null) glyphAtlas = Resources.Load<Texture2D>("Art/glyph_atlas");
+    }
+
+    private Texture2D CanonCircle()
+    {
+        if (canonCircle != null) return canonCircle;
+        const int size = 64;
+        canonCircle = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        canonCircle.filterMode = FilterMode.Bilinear;
+        var pixels = new Color[size * size];
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float dx = (x + .5f - size * .5f) / (size * .5f);
+                float dy = (y + .5f - size * .5f) / (size * .5f);
+                pixels[y * size + x] = new Color(1, 1, 1, dx * dx + dy * dy <= .93f ? 1f : 0f);
+            }
+        canonCircle.SetPixels(pixels);
+        canonCircle.Apply();
+        return canonCircle;
+    }
+
+    private void Circle(float cx, float cy, float diameter, Color color)
+    {
+        var prev = GUI.color;
+        GUI.color = color;
+        GUI.DrawTexture(new Rect(cx - diameter / 2, cy - diameter / 2, diameter, diameter),
+            CanonCircle(), ScaleMode.StretchToFill, true);
+        GUI.color = prev;
+    }
+
+    private bool DrawGlyphIcon(string key, Rect rect, Color tint)
+    {
+        EnsureGlyphAtlas();
+        int index;
+        if (glyphAtlas == null || !glyphCells.TryGetValue(key, out index)) return false;
+        const int cols = 7, rows = 5;
+        float u = (index % cols) / (float)cols;
+        float v = 1f - (index / cols + 1) / (float)rows;
+        var prev = GUI.color;
+        GUI.color = tint;
+        GUI.DrawTextureWithTexCoords(rect, glyphAtlas, new Rect(u, v, 1f / cols, 1f / rows), true);
+        GUI.color = prev;
+        return true;
+    }
+
+    private static int FactionIndex(string factionId)
+    {
+        return factionId == "plant" ? 0 : factionId == "human" ? 1 : factionId == "third" ? 2 : 3;
+    }
+
     private static string CanonShort(string id)
     {
         switch (id)
@@ -258,8 +327,8 @@ public sealed partial class GameBootstrap
     private void DrawCanonicalBoard(float W, float H)
     {
         int n = canon.Rows;
-        float cellW = n >= 11 ? 116f : 125f;
-        float cellH = n >= 11 ? 59f : 64f;
+        float cellW = n <= 5 ? 160f : n <= 7 ? 152f : Mathf.Min(128f, 1280f / n);
+        float cellH = n <= 5 ? 82f : n <= 7 ? 78f : Mathf.Min(65f, 650f / n);
         float boardCx = (W - 300f) * 0.5f + 6f;
         float topY = 235f;
         for (int r = 0; r < n; r++)
@@ -279,10 +348,18 @@ public sealed partial class GameBootstrap
                 var unit = canon.UnitAtCell(r, c);
                 if (unit != null)
                 {
-                    string label = CanonShort(unit.CardId) + "\n" + unit.Hp.ToString("0");
-                    if (!string.IsNullOrEmpty(unit.ModG)) label += " G";
-                    if (!string.IsNullOrEmpty(unit.ModM)) label += " M";
-                    GUI.Label(rect, label, GglfUi.Cell);
+                    Color fc = GglfUi.FactionColor(FactionIndex(unit.Def.Faction));
+                    float token = Mathf.Min(43f, cellH * .68f);
+                    float glyphSize = token * .79f;
+                    Circle(cx, cy - 2, token + 5, new Color(fc.r, fc.g, fc.b, .55f));
+                    Circle(cx, cy - 2, token, new Color(fc.r * .32f, fc.g * .32f, fc.b * .32f, .98f));
+                    DrawGlyphIcon("g:" + unit.Def.Glyph, new Rect(cx - glyphSize / 2, cy - 2 - glyphSize / 2, glyphSize, glyphSize),
+                        Color.Lerp(fc, Color.white, .55f));
+                    float frac = Mathf.Clamp01((float)(unit.Hp / Math.Max(1, unit.MaxHp)));
+                    float barW = token * .79f;
+                    float barY = cy - 2 - token * .5f - 6f;
+                    GglfUi.Fill(new Rect(cx - barW / 2, barY, barW, 3), new Color(.03f, .06f, .055f, .95f));
+                    GglfUi.Fill(new Rect(cx - barW / 2, barY, barW * frac, 3), fc);
                 }
                 else if (cell.Prion)
                 {
@@ -297,10 +374,20 @@ public sealed partial class GameBootstrap
             if (!e.Alive) continue;
             float ex = boardCx + (float)(e.ColF - e.Row) * cellW * 0.5f;
             float ey = topY + (float)(e.Row + e.ColF + 1) * cellH * 0.5f - cellH * 0.5f;
-            string label = (e.Def != null ? e.Def.Name.Substring(0, Math.Min(2, e.Def.Name.Length)) : e.TypeId) + "\n" + e.Hp.ToString("0");
-            if (e.Inherited.Count > 0) label += " P" + e.Inherited.Count;
-            GglfUi.Box(new Rect(ex - 33, ey - 18, 66, 36), new Color(.20f, .06f, .06f, .92f), GglfUi.Danger);
-            GUI.Label(new Rect(ex - 31, ey - 17, 62, 34), label, Center(GglfUi.Small, GglfUi.Text));
+            Color ec = e.Elite ? GglfUi.Chaos : new Color(.88f, .34f, .28f);
+            float etoken = Mathf.Min(35f, cellH * .55f);
+            float eglyph = etoken * .92f;
+            Circle(ex, ey, etoken + 4, new Color(ec.r, ec.g, ec.b, .50f));
+            Circle(ex, ey, etoken, new Color(.16f, .045f, .04f, .98f));
+            DrawGlyphIcon("e:" + e.TypeId, new Rect(ex - eglyph / 2, ey - eglyph / 2, eglyph, eglyph),
+                Color.Lerp(ec, Color.white, .48f));
+            float frac = Mathf.Clamp01((float)(e.Hp / Math.Max(1, e.MaxHp)));
+            float ebar = etoken * .92f;
+            float ebarY = ey - etoken * .5f - 5f;
+            GglfUi.Fill(new Rect(ex - ebar / 2, ebarY, ebar, 3), new Color(.03f, .05f, .05f, .95f));
+            GglfUi.Fill(new Rect(ex - ebar / 2, ebarY, ebar * frac, 3), ec);
+            if (e.Inherited.Count > 0)
+                GUI.Label(new Rect(ex + etoken * .32f, ey - etoken * .5f - 9f, 28, 14), "P" + e.Inherited.Count, Center(GglfUi.Small, GglfUi.Third));
         }
     }
 
@@ -396,7 +483,9 @@ public sealed partial class GameBootstrap
             bool sel = canonCardArmed && canonSelectedCard == def.Id;
             var rect = new Rect(rx + 8, y, rw - 16, 32);
             GglfUi.Box(rect, sel ? GglfUi.Panel2 : GglfUi.Panel, sel ? GglfUi.Plant : GglfUi.Line);
-            GUI.Label(new Rect(rect.x + 8, rect.y + 2, rect.width - 78, 20), def.Name, avail ? GglfUi.Label : GglfUi.DimS);
+            DrawGlyphIcon("g:" + def.Glyph, new Rect(rect.x + 4, rect.y + 3, 25, 25),
+                Color.Lerp(GglfUi.FactionColor(FactionIndex(def.Faction)), Color.white, avail ? .5f : .05f));
+            GUI.Label(new Rect(rect.x + 33, rect.y + 2, rect.width - 118, 20), def.Name, avail ? GglfUi.Label : GglfUi.DimS);
             string cd = slot.Cooldown > 0.05 ? "  CD " + slot.Cooldown.ToString("0.0") : "";
             GUI.Label(new Rect(rect.x + rect.width - 84, rect.y + 2, 78, 20),
                 canon.EffectiveCost(def).ToString("0") + "  " + cd, Center(GglfUi.Small, GglfUi.Dim));

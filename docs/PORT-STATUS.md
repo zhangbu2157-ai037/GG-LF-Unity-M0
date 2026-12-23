@@ -1,6 +1,6 @@
 # GG-LF native Unity port — status audit (end of round 38)
 
-Head commit: `6671cb2` (plus this audit commit). Target project:
+Head commit: `7670401` (plus this audit refresh). Target project:
 `D:\GG-LF-Unity\GG-LF-Unity-M0`. The objective is **not complete**; the goal
 remains active. This file records what can be relied on now and what is still
 missing, so the next iteration does not confuse "implemented approximation"

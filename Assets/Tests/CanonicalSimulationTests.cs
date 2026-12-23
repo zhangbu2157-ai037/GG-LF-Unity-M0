@@ -1572,4 +1572,20 @@ public sealed class CanonicalSimulationTests
         }
         finally { CanonicalSaveSystem.Clear(slot); }
     }
+
+    [Test]
+    public void ImmuneRealityUnitStillCountsForHumanPinnedBonus()
+    {
+        var s = HumanBoard();
+        Assert.IsTrue(s.TryDeploy("ark_oil", 2, 2));
+        Assert.IsTrue(s.TryDeploy("ark_infantry", 3, 0));
+        var u = s.UnitAtCell(3, 0);
+        u.ImmuneReality = true;
+        u.BaseImmuneReality = true;
+        u.Cooldown = 0;
+        var e = s.SpawnEnemyAt("crawler", 3, 0.55, 1000);
+        e.Speed = 0;
+        for (int i = 0; i < 20; i++) s.Update(0.05);
+        Assert.AreEqual(959.5, e.Hp, 1e-9);
+    }
 }

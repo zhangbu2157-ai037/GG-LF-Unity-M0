@@ -306,7 +306,11 @@ still drives unconverted protocols; the Web-rule engine lives in
 - **Profile lawn identity**: the three profiles map to fixed lawn codes
    03/04/05; the title hero label, story paragraph and save-box status now use
    the selected profile's lawn number instead of hard-coded 03.
-- Unity EditMode suite: 83 tests, all green (legacy + canonical).
+- **Pinned-bonus correction**: an earlier blanket ImmuneReality exclusion had
+   accidentally removed phased/immune allies from the human ×1.35 pinned
+   bonus, unlike Web `isPinned`. The exclusion is removed from IsPinned while
+   EnemyBlockerAt still skips ImmuneReality; added a regression test.
+- Unity EditMode suite: 84 tests, all green (legacy + canonical).
 - **Mote/HUD player build check**: rebuilt and ran the current native player at
    1920×1080 after the mote, expansion-shift and drift changes. Build reported
    0 errors; the captured game frame showed the glowing ✦ energy mote on the

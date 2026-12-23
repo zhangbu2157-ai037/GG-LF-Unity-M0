@@ -1355,7 +1355,6 @@ namespace GeneGearSim.Canonical
             foreach (var u in Units)
             {
                 if (!u.Alive) continue;
-                if (u.ImmuneReality) continue;
                 if (u.Ability == "sym_trap" && u.SynergyLevel == 0) continue;
                 if (u.Size <= 1)
                 {

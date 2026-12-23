@@ -299,7 +299,11 @@ still drives unconverted protocols; the Web-rule engine lives in
    seconds in prep/wave (in addition to wave-clear and terminal saves), using
    the selected profile slot. The save clock is reset on new game and resumes
    from the loaded sim time, so switching profiles cannot cross-save.
-- Unity EditMode suite: 82 tests, all green (legacy + canonical).
+- **Charm/immunity save hardening**: restore now derives base ImmuneReality
+   from the card definition, treats an old save with no charm fields as an
+   unused chrono charm, and keeps current ImmuneReality. Added a save round-trip
+   test for charm phase, heal timer and immune-reality state.
+- Unity EditMode suite: 83 tests, all green (legacy + canonical).
 - **Mote/HUD player build check**: rebuilt and ran the current native player at
    1920×1080 after the mote, expansion-shift and drift changes. Build reported
    0 errors; the captured game frame showed the glowing ✦ energy mote on the

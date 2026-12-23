@@ -375,8 +375,8 @@ public static class CanonicalSaveSystem
             ObsScatter = d.obsScatter, PhaseTimer = d.phaseTimer, HighDecayTimer = d.highDecayTimer,
             EmpActivationTimer = d.empActivationTimer, HasteTimer = d.hasteTimer, HasteBonus = d.hasteBonus,
             EnergyActive = d.energyActive, CurveDrain = d.curveDrain
-            , ImmuneReality = d.immuneReality, BaseImmuneReality = d.baseImmuneReality
-            , RewindCharm = d.rewindCharm, RewindCharmSpent = d.rewindCharmSpent,
+            , ImmuneReality = d.immuneReality || def.ImmuneReality, BaseImmuneReality = def.ImmuneReality
+            , RewindCharm = d.rewindCharm || (def.RewindCharm && !d.rewindCharmSpent), RewindCharmSpent = d.rewindCharmSpent,
             CharmPhase = d.charmPhase, CharmHealTime = d.charmHealTime
             , MoveStartTime = d.moveStartTime, MoveDuration = d.moveDuration,
             MoveFromRow = d.moveFromRow, MoveFromCol = d.moveFromCol

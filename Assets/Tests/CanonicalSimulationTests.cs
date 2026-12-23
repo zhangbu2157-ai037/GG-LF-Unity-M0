@@ -1539,4 +1539,34 @@ public sealed class CanonicalSimulationTests
         var immune = s.SpawnEnemyAt("silencer", 3, 5.0, 1000);
         Assert.IsFalse(s.WeakenEnemy(immune));
     }
+
+    [Test]
+    public void SaveRoundTripPreservesRewindCharmPhaseAndImmuneReality()
+    {
+        var s = ThirdBoard();
+        Assert.IsTrue(s.TryDeploy("space_accumulator", 0, 0));
+        Assert.IsTrue(s.TryDeploy("protocol_tower", 0, 1));
+        Assert.IsTrue(s.TryDeploy("gravity_controller", 0, 2));
+        Assert.IsTrue(s.TryDeploy("curvature_amp", 0, 3));
+        Assert.IsTrue(s.TryDeploy("chrono_anchor", 3, 0));
+        var chrono = s.UnitAtCell(3, 0);
+        chrono.RewindCharmSpent = true; chrono.CharmPhase = 4.5; chrono.CharmHealTime = 2.25;
+        chrono.PhaseTimer = 4.5; chrono.ImmuneReality = true;
+        string slot = "canonical-test-charm";
+        try
+        {
+            CanonicalSaveSystem.Save(s, slot);
+            var loaded = CanonicalSaveSystem.Load(slot);
+            Assert.IsNotNull(loaded);
+            var c = loaded.UnitAtCell(3, 0);
+            Assert.IsNotNull(c);
+            Assert.IsTrue(c.RewindCharm);
+            Assert.IsTrue(c.RewindCharmSpent);
+            Assert.AreEqual(4.5, c.CharmPhase, 1e-9);
+            Assert.AreEqual(2.25, c.CharmHealTime, 1e-9);
+            Assert.AreEqual(4.5, c.PhaseTimer, 1e-9);
+            Assert.IsTrue(c.ImmuneReality);
+        }
+        finally { CanonicalSaveSystem.Clear(slot); }
+    }
 }

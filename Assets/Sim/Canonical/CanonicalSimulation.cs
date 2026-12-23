@@ -75,7 +75,7 @@ namespace GeneGearSim.Canonical
         public EnemyDef Def;
         public double ColF;
         public int Row;
-        public double PosRow, DriftRow;
+        public double PosRow, DriftRow, DriftCol;
         public double Hp, MaxHp;
         public double Speed, Damage, Interval, AttackCooldown;
         public double CoreDmg;
@@ -2178,7 +2178,7 @@ namespace GeneGearSim.Canonical
             if (space)
             {
                 e.ColF = Cols + 0.45;
-                e.PosRow = e.Row; e.DriftRow = 0;
+                e.PosRow = e.Row; e.DriftRow = 0; e.DriftCol = 0;
                 if (e.EatLeft >= 0) { e.EatTarget = null; e.EatLeft = -1; }
                 return;
             }
@@ -2188,7 +2188,7 @@ namespace GeneGearSim.Canonical
                 if (Time - h.T > seconds + 0.9) continue;
                 e.Row = Math.Max(0, Math.Min(Rows - 1, h.Row));
                 e.ColF = h.ColF;
-                e.PosRow = e.Row; e.DriftRow = 0;
+                e.PosRow = e.Row; e.DriftRow = 0; e.DriftCol = 0;
                 if (e.EatLeft >= 0) { e.EatTarget = null; e.EatLeft = -1; }
                 return;
             }
@@ -2695,27 +2695,76 @@ namespace GeneGearSim.Canonical
             StatInherited++;
         }
 
-        private void ApplyObserverDrift(CanonicalEnemy e, double step)
+        private void ApplyObserverDrift(CanonicalEnemy e, double step, double walkSpeed)
         {
             if (Math.Abs(e.DriftRow) > 1e-12) e.DriftRow *= Math.Exp(-6 * step);
-            if (e.Def.ControlImmune) { e.DriftRow = 0; return; }
+            if (Math.Abs(e.DriftCol) > 1e-12) e.DriftCol *= Math.Exp(-6 * step);
+            if (e.Def.ControlImmune) { e.DriftRow = 0; e.DriftCol = 0; return; }
             if (!FactionHas("third")) return;
-            double acceleration = 0;
+            double accRow = 0, accCol = 0;
             foreach (var u in Units)
             {
-                if (!u.Alive || u.Ability != "obs_space" || !u.EnergyActive) continue;
-                bool inRange = u.ObsSpace
-                    ? Math.Abs(e.Row - u.Row) <= (u.Def.SpaceRowRadius > 0 ? u.Def.SpaceRowRadius : 2)
-                    : Math.Abs(e.Row - u.Row) <= (u.Def.AreaRadius > 0 ? u.Def.AreaRadius : 2)
-                        && Math.Abs(e.ColF - u.Col) <= (u.Def.AreaRadius > 0 ? u.Def.AreaRadius : 2);
-                if (!inRange) continue;
-                acceleration += (u.Row - e.PosRow) * (u.Def.Pull > 0 ? u.Def.Pull : .8) * 6;
+                if (!u.Alive || !u.EnergyActive) continue;
+                if (u.Ability == "obs_gravity")
+                {
+                    double radius = u.Def.GravityRadius > 0 ? u.Def.GravityRadius : 2;
+                    if (Math.Abs(e.Row - u.Row) > radius || Math.Abs(e.ColF - u.Col) > radius) continue;
+                    double pull = (u.Def.Pull > 0 ? u.Def.Pull : .7) * 6;
+                    accRow += (u.Row - e.PosRow) * pull;
+                    accCol += (u.Col - e.ColF) * pull;
+                }
+                else if (u.Ability == "obs_space")
+                {
+                    bool inRange = u.ObsSpace
+                        ? Math.Abs(e.Row - u.Row) <= (u.Def.SpaceRowRadius > 0 ? u.Def.SpaceRowRadius : 2)
+                        : Math.Abs(e.Row - u.Row) <= (u.Def.AreaRadius > 0 ? u.Def.AreaRadius : 2)
+                            && Math.Abs(e.ColF - u.Col) <= (u.Def.AreaRadius > 0 ? u.Def.AreaRadius : 2);
+                    if (!inRange) continue;
+                    accRow += (u.Row - e.PosRow) * (u.Def.Pull > 0 ? u.Def.Pull : .8) * 6;
+                }
             }
-            if (Math.Abs(acceleration) < 1e-12) return;
-            e.DriftRow += acceleration * step;
-            if (Math.Abs(e.DriftRow) > 3) e.DriftRow = Math.Sign(e.DriftRow) * 3;
+            foreach (var lens in GravityLensFields)
+            {
+                if (lens.ExpiresAt <= Time) continue;
+                if (Math.Abs(e.Row - lens.Row) > 2 || Math.Abs(e.ColF - lens.Col) > 2) continue;
+                accRow += (lens.Row - e.PosRow) * .6 * 6;
+                accCol += (lens.Col - e.ColF) * .6 * 6;
+            }
+            if (Math.Abs(accRow) < 1e-12 && Math.Abs(accCol) < 1e-12) return;
+            e.DriftRow += accRow * step;
+            e.DriftCol += accCol * step;
+            double magnitude = Math.Sqrt(e.DriftRow * e.DriftRow + e.DriftCol * e.DriftCol);
+            if (magnitude > 3)
+            {
+                double scale = 3 / magnitude;
+                e.DriftRow *= scale; e.DriftCol *= scale;
+            }
+            if (walkSpeed > 1e-9 && !InsideSpatialCore(e))
+            {
+                double maxDrift = walkSpeed * .5;
+                if (e.DriftCol > maxDrift) e.DriftCol = maxDrift;
+            }
             e.PosRow = Math.Max(0, Math.Min(Rows - 1, e.PosRow + e.DriftRow * step));
+            e.ColF = Math.Max(-.6, Math.Min(Cols + .6, e.ColF + e.DriftCol * step));
             e.Row = (int)Math.Floor(e.PosRow + .5);
+        }
+
+        private bool InsideSpatialCore(CanonicalEnemy e)
+        {
+            foreach (var u in Units)
+            {
+                if (!u.Alive || !u.EnergyActive || u.Ability != "obs_gravity") continue;
+                double radius = u.Def.SingularityRadius > 0 ? u.Def.SingularityRadius : 1.5;
+                double dr = e.PosRow - u.Row, dc = e.ColF - u.Col;
+                if (dr * dr + dc * dc <= radius * radius + 1e-6) return true;
+            }
+            foreach (var lens in GravityLensFields)
+            {
+                if (lens.ExpiresAt <= Time) continue;
+                double dr = e.PosRow - lens.Row, dc = e.ColF - lens.Col;
+                if (dr * dr + dc * dc <= 1.5 * 1.5 + 1e-6) return true;
+            }
+            return false;
         }
 
         private void UpdateEnemies(double step)
@@ -2725,11 +2774,11 @@ namespace GeneGearSim.Canonical
                 if (!e.Alive) continue;
                 UpdateEnemyPassives(e, step);
                 if (!e.Alive) continue;
-                if (e.StunTimer > 0) { e.StunTimer = Math.Max(0, e.StunTimer - step); e.DriftRow = 0; continue; }
+                if (e.StunTimer > 0) { e.StunTimer = Math.Max(0, e.StunTimer - step); e.DriftRow = 0; e.DriftCol = 0; continue; }
                 if (e.Def.ForgeInterval > 0 && e.WeakenTimer <= 0) UpdateModForger(e, step);
                 if (e.EatLeft >= 0)
                 {
-                    e.DriftRow = 0;
+                    e.DriftRow = 0; e.DriftCol = 0;
                     e.EatLeft -= step;
                     if (e.EatTarget == null || !e.EatTarget.Alive || e.EatTarget.ImmuneReality)
                     { e.EatTarget = null; e.EatLeft = -1; }
@@ -2764,7 +2813,7 @@ namespace GeneGearSim.Canonical
                 CanonicalUnit blocker = InBounds(e.Row, cell, Rows, Cols) ? EnemyBlockerAt(e.Row, cell) : null;
                 if (blocker != null && e.ColF - cell < 0.55)
                 {
-                    e.DriftRow = 0;
+                    e.DriftRow = 0; e.DriftCol = 0;
                     e.BlockedTime += step;
                     EnemyDamages(e, blocker, step);
                     continue;
@@ -2775,7 +2824,7 @@ namespace GeneGearSim.Canonical
                     CanonicalUnit rangedTarget = SelectAcidTarget(e);
                     if (rangedTarget != null)
                     {
-                        e.DriftRow = 0;
+                        e.DriftRow = 0; e.DriftCol = 0;
                         if (e.AttackCooldown <= 0)
                         {
                             e.AttackCooldown = e.Def.RangedInterval > 0 ? e.Def.RangedInterval : e.Interval;
@@ -2802,7 +2851,7 @@ namespace GeneGearSim.Canonical
                 }
                 int roundedCell = Math.Max(0, Math.Min(Cols - 1, (int)Math.Round(e.ColF)));
                 if (e.Def.RotFeast && Cells[e.Row, roundedCell].Prion) speed *= 1.3;
-                ApplyObserverDrift(e, step);
+                ApplyObserverDrift(e, step, speed);
                 e.ColF -= speed * step;
                 if (e.ColF < SideLeakCol)
                 {
@@ -3173,13 +3222,11 @@ namespace GeneGearSim.Canonical
                 if (!ctrl.Alive || ctrl.Ability != "obs_gravity") continue;
                 double gr = ctrl.Def.GravityRadius > 0 ? ctrl.Def.GravityRadius : 2;
                 double sr = ctrl.Def.SingularityRadius > 0 ? ctrl.Def.SingularityRadius : 1.5;
-                double pull = ctrl.Def.Pull > 0 ? ctrl.Def.Pull : 0.7;
                 double ratio = ctrl.Def.DamageRatio > 0 ? ctrl.Def.DamageRatio : 0.1;
                 foreach (var e in Enemies)
                 {
                     if (!e.Alive) continue;
                     if (Math.Abs(e.Row - ctrl.Row) > gr || Math.Abs(e.ColF - ctrl.Col) > gr) continue;
-                    e.ColF = MoveToward(e.ColF, ctrl.Col, pull * step);
                     double ddr = e.Row - ctrl.Row, ddc = e.ColF - ctrl.Col;
                     if (ddr * ddr + ddc * ddc <= sr * sr) DamageEnemy(e, e.MaxHp * ratio * step);
                 }
@@ -3192,7 +3239,6 @@ namespace GeneGearSim.Canonical
                 {
                     if (!e.Alive) continue;
                     if (Math.Abs(e.Row - field.Row) > 2 || Math.Abs(e.ColF - field.Col) > 2) continue;
-                    e.ColF = MoveToward(e.ColF, field.Col, 0.6 * step);
                     e.SlowTimer = Math.Max(e.SlowTimer, 0.25);
                     e.SlowFactor = Math.Max(e.SlowFactor, 0.8);
                     if (Time >= field.NextTick) DamageEnemy(e, e.MaxHp * 0.1);

@@ -332,7 +332,14 @@ still drives unconverted protocols; the Web-rule engine lives in
    contribution room does not refill when the shield pool is damaged. Grants
    remain additive across different shieldmen, and the ledger round-trips in
    saves. Added cap and save round-trip tests.
-- Unity EditMode suite: 89 tests, all green (legacy + canonical).
+- **Unified gravity acceleration (source-sum)**: gravity controllers and
+   gravity-lens fields now contribute row+column acceleration into DriftRow/
+   DriftCol alongside spatial observers. Both axes use exponential drag 6/s,
+   combined drift cap 3, and outside a core limit forward drift to 50% of walk
+   speed. Direct ColF pulls were removed; DriftCol is saved/restored. This is
+   direct source-sum acceleration, not yet Web's cell-grid bilinear sampling.
+   Added a controller row+column drift test.
+- Unity EditMode suite: 90 tests, all green (legacy + canonical).
 - **Latest player launch sanity**: rebuilt the native player with the
    mixed-tech instability, blocked-time hunger, immune-reality, rewind-charm
    and per-source shield changes (0 compile errors). The player stayed alive on

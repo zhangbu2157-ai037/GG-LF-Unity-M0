@@ -1701,4 +1701,20 @@ public sealed class CanonicalSimulationTests
         }
         finally { CanonicalSaveSystem.Clear(slot); }
     }
+
+    [Test]
+    public void GravityControllerAcceleratesEnemyColumnAndRowTowardItsCenter()
+    {
+        var s = ThirdBoard();
+        Assert.IsTrue(s.TryDeploy("space_accumulator", 0, 0));
+        Assert.IsTrue(s.TryDeploy("protocol_tower", 0, 1));
+        Assert.IsTrue(s.TryDeploy("gravity_controller", 0, 2));
+        var e = s.SpawnEnemyAt("crawler", 2, 4.0, 1000);
+        e.Speed = 0;
+        s.Update(0.05);
+        Assert.Less(e.PosRow, 2.0);
+        Assert.Less(e.ColF, 4.0);
+        Assert.Less(e.DriftRow, 0.0);
+        Assert.Less(e.DriftCol, 0.0);
+    }
 }

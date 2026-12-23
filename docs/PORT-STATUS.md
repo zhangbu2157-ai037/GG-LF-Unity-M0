@@ -8,7 +8,7 @@ with "Web parity".
 
 ## Verified in this iteration
 
-- **Unity EditMode suite: 89/89 passing** (re-run again at the end of round 78;
+- **Unity EditMode suite: 90/90 passing** (re-run after the unified-field change;
   see `docs/PORT-PROGRESS.md` for the feature-by-feature history).
 - **Native player build**: 0 compile errors; ran at 1920×1080; exit code 0.
   A combat screenshot showed: selected-unit detail card, 03 live hostiles,
@@ -65,8 +65,9 @@ with "Web parity".
 2. **Sandbox/codex**: Web's codex arena (`createSandbox`/`stepSandbox`) and its
    observation report/UI are not ported.
 3. **Movement / fields**: no step-corner path following or mid-walk rerouting;
-   gravity controller/lens still use direct col pull rather than the Web's
-   unified bilinear acceleration field; spatial envelopes are approximate.
+   gravity controller/lens/space now feed a shared two-axis acceleration/drift
+   model, but acceleration is sampled directly at the enemy position rather
+   than Web's cell-grid bilinear field; spatial envelopes are approximate.
 4. **Remaining rule edges**: corruption/rot interaction edge cases; full
    spatial attack envelopes; any mechanics only covered by Web tests not yet
    separately ported.

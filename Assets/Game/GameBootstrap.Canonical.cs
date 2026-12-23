@@ -491,27 +491,35 @@ public sealed partial class GameBootstrap
             }
             y += 30f;
         }
+        int shown = 0;
+        float tileW = (rw - 22f) / 2f;
         foreach (var slot in canon.Cards)
         {
             var def = slot.Def;
             if (canon.FactionId == "chaos" && def.Faction != chaosTabs[canonLibraryTab]) continue;
             bool avail = canon.AvailabilityReason(def) == "";
             bool sel = canonCardArmed && canonSelectedCard == def.Id;
-            var rect = new Rect(rx + 8, y, rw - 16, 32);
-            GglfUi.Box(rect, sel ? GglfUi.Panel2 : GglfUi.Panel, sel ? GglfUi.Plant : GglfUi.Line);
-            DrawGlyphIcon("g:" + def.Glyph, new Rect(rect.x + 4, rect.y + 3, 25, 25),
+            var rect = new Rect(rx + 8 + (shown % 2) * (tileW + 6f), y, tileW, 55);
+            Color faction = GglfUi.FactionColor(FactionIndex(def.Faction));
+            GglfUi.Box(rect, sel ? GglfUi.Panel2 : GglfUi.Panel, sel ? faction : GglfUi.Line);
+            DrawGlyphIcon("g:" + def.Glyph, new Rect(rect.x + 5, rect.y + 5, 27, 27),
                 Color.Lerp(GglfUi.FactionColor(FactionIndex(def.Faction)), Color.white, avail ? .5f : .05f));
-            GUI.Label(new Rect(rect.x + 33, rect.y + 2, rect.width - 118, 20), def.Name, avail ? GglfUi.Label : GglfUi.DimS);
+            GUI.Label(new Rect(rect.x + 36, rect.y + 3, rect.width - 40, 20), def.Name, avail ? GglfUi.Label : GglfUi.DimS);
             string cd = slot.Cooldown > 0.05 ? "  CD " + slot.Cooldown.ToString("0.0") : "";
-            GUI.Label(new Rect(rect.x + rect.width - 84, rect.y + 2, 78, 20),
-                canon.EffectiveCost(def).ToString("0") + "  " + cd, Center(GglfUi.Small, GglfUi.Dim));
+            GUI.Label(new Rect(rect.x + 36, rect.y + 24, rect.width - 40, 18),
+                canon.EffectiveCost(def).ToString("0") + "  " + cd, GglfUi.Small);
+            GUI.Label(new Rect(rect.x + 5, rect.y + 35, rect.width - 10, 18),
+                CanonShort(def.Id), Center(GglfUi.Small, GglfUi.Dim));
             if (GUI.Button(rect, "", GUIStyle.none))
             {
                 canonSelectedCard = def.Id; canonCardArmed = true; canonPendingMod = null;
                 canonRecallMode = false; canonBenchUnitId = -1;
+                canonInspected = null;
             }
-            y += 35f;
+            shown++;
+            if (shown % 2 == 0) y += 58f;
         }
+        if (shown % 2 == 1) y += 58f;
         y += 6f;
         GUI.Label(new Rect(rx + 12, y, rw - 20, 20), "改造零件  GEARS · " + canon.Warehouse.Count, Bold(GglfUi.Label));
         y += 25f;

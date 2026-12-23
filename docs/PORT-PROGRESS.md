@@ -126,6 +126,10 @@ still drives unconverted protocols; the Web-rule engine lives in
    attack stats, wrapped Web card description, close button and
    「进入备战席」 action. Curvature amplifier keeps the drain slider inside this
    card. A 1920×1080 screenshot with a selected Sprout was checked.
+- **Two-column card grid**: the canonical rail now lays cards out as Web-like
+   glyph tiles (2 columns): faction-tinted glyph, name, cost, cooldown and
+   short label; unavailable cards are dimmed. Chaos keeps its four-faction tab
+   buttons above the grid. A 1920×1080 screenshot of the grid was checked.
 - **Radiance trooper waves**: `ark_rad` now selects the nearest enemy in its
    circular range and spawns a wave anchored at cast time: starts radius 0.5,
    grows 2.0 cells/s to range, damage ticks every 0.25s and each enemy is hit

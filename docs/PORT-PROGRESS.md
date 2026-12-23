@@ -271,6 +271,9 @@ still drives unconverted protocols; the Web-rule engine lives in
    `weakenedBy`, rejects control-immune enemies, and increments
    `StatWeakened` / score ×8. While weakened enemy melee/ranged damage is ×0.7,
    forge/execute/suppression are skipped. Weaken fields are saved/restored.
+- **Board hover/selection feedback**: hovering a legal drawing-time diamond
+   lightens its fill/border; the currently inspected unit gets an additional
+   plant-green ring outside its token so the inspector target is obvious.
 - Unity EditMode suite: 82 tests, all green (legacy + canonical).
 - **Mote/HUD player build check**: rebuilt and ran the current native player at
    1920×1080 after the mote, expansion-shift and drift changes. Build reported

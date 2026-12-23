@@ -427,6 +427,12 @@ public sealed partial class GameBootstrap
                 Color fill = cell.Prion ? new Color(.30f, .09f, .08f, .96f)
                     : root ? new Color(.065f, .20f, .13f, .96f) : new Color(.065f, .095f, .11f, .96f);
                 Color border = cell.Prion ? new Color(.58f, .23f, .20f) : root ? new Color(.23f, .48f, .31f) : GglfUi.Line;
+                if (Event.current.type == EventType.Repaint && !paused && !showHelp
+                    && rect.Contains(Event.current.mousePosition))
+                {
+                    fill = Color.Lerp(fill, Color.white, .07f);
+                    border = Color.Lerp(border, GglfUi.Text, .28f);
+                }
                 Diamond(cx, cy, cellW, cellH, border);
                 Diamond(cx, cy, cellW - 3f, cellH - 3f, fill);
                 var unit = canon.UnitAtCell(r, c);
@@ -444,6 +450,8 @@ public sealed partial class GameBootstrap
                         ux = boardCx + (float)(cf - rf) * cellW * .5f;
                         uy = topY + (float)(rf + cf + 1) * cellH * .5f - 2f;
                     }
+                    if (canonInspected != null && canonInspected.Id == unit.Id)
+                        Circle(ux, uy, token + 14, new Color(GglfUi.Plant.r, GglfUi.Plant.g, GglfUi.Plant.b, .38f));
                     if (canonUnitHitFlash.TryGetValue(unit.Id, out float unitFlashUntil)
                         && unitFlashUntil > Time.unscaledTime)
                         Circle(ux, uy, token + 10, new Color(1f, .90f, .72f, .28f));

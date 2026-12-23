@@ -16,13 +16,15 @@ The port is **not yet parity-complete**. See:
 Implemented so far: all 40 cards and 8 enemies, 10 campaign waves, Chaos
 endless waves, mods/warehouse/bench, Arkfall and Observer core rules, saved
 runs, procedural audio, glyph atlas, two-column card grid, inspector, HUD,
-projectiles and damage floaters. The last verified EditMode run was
-**97/97 passing**. A player build was run at 1920×1080 and exited 0.
+projectiles and damage floaters, corner-path movement with mid-walk rerouting,
+a bilinear two-axis spatial acceleration field, and a title-reachable codex
+sandbox arena. The last verified EditMode run was **97/97 passing** and
+includes a real-combat ten-wave win under an infinite-energy fill policy.
+A player build was run at 1920×1080 and exited 0.
 
 Remaining work is listed in the status audit: exact corruption-title art,
-codex sandbox, corner-path movement and unified acceleration
-fields, some Arkfall/Observer edge rules, more combat/UI art and an automated
-real-combat clear proof.
+codex observation log/report detail and full codex art, some Arkfall/Observer
+edge rules, more combat/UI art and a normal-economy full playthrough proof.
 
 ## Run
 
@@ -38,7 +40,7 @@ pauses; **F** cycles speed; **M** toggles sound.
 Three fixed profiles are available from the title header (01/02/03;
 `gg_profile_current_slot`) with editable per-slot names. Each is saved to
 `Application.persistentDataPath/gglf_canonical_slotN.json` (autosave after
-wave clears and at a terminal result). Win/fail/best counters are scoped per
+wave clears, every 12 simulated seconds and at a terminal result). Win/fail/best counters are scoped per
 profile in PlayerPrefs (slot 1 keeps legacy `gg_progress_*` keys); Chaos is
 unlocked per profile after one win with each of plant, human and third.
 

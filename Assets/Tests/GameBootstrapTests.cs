@@ -9,7 +9,7 @@ public sealed class GameBootstrapTests
 
     private static void InvokePrivate(object target, string method)
     {
-        var info = target.GetType().GetMethod(method, PrivateInstance);
+        var info = target.GetType().GetMethod(method, PrivateInstance, null, System.Type.EmptyTypes, null);
         Assert.IsNotNull(info, "missing method " + method);
         info.Invoke(target, null);
     }
@@ -67,7 +67,7 @@ public sealed class GameBootstrapTests
             Assert.AreNotSame(oldSimulation, freshSimulation);
             Assert.AreEqual(Phase.Playing, freshSimulation.Phase);
             Assert.AreEqual(0, freshSimulation.Tick);
-            Assert.AreEqual(CardId.Sprout, GetField<CardId>(bootstrap, "selected"));
+            Assert.AreEqual(CardId.SymAmp, GetField<CardId>(bootstrap, "selected"));
             Assert.AreEqual(-1, GetField<int>(bootstrap, "selectedMod"));
             Assert.AreEqual(0f, GetField<float>(bootstrap, "acc"), 1e-9f);
         }

@@ -3,6 +3,7 @@
   "rootNamespace": "GeneGearTests",
   "references": [
     "GeneGear.Sim",
+    "GeneGear.Game",
     "UnityEngine.TestRunner",
     "UnityEditor.TestRunner"
   ],

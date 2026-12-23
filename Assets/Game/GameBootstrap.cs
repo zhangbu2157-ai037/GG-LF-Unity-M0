@@ -42,15 +42,30 @@ public sealed class GameBootstrap : MonoBehaviour
 
     private void Start()
     {
-        if (Camera.main == null)
-        {
-            var camObj = new GameObject("Main Camera");
-            camObj.tag = "MainCamera";
-            var cam = camObj.AddComponent<Camera>();
-            cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = Color.black;
-        }
         unlockedWave = PlayerPrefs.GetInt("gg_m0_unlocked", 1);
+        NewGame(mode);
+    }
+
+    private void Awake()
+    {
+        // IMGUI has no world geometry to clear the backbuffer. A dedicated
+        // clear camera is required or old GUI pixels remain and overlap live UI.
+        if (GetComponentInChildren<Camera>() != null) return;
+        var camObj = new GameObject("M0 Clear Camera");
+        camObj.tag = "MainCamera";
+        camObj.transform.SetParent(transform, false);
+        var cam = camObj.AddComponent<Camera>();
+        cam.clearFlags = CameraClearFlags.SolidColor;
+        cam.backgroundColor = new Color(0.027f, 0.039f, 0.043f, 1f);
+        cam.cullingMask = 0;
+        cam.depth = -100f;
+        cam.allowHDR = false;
+        if (FindAnyObjectByType<AudioListener>() == null) camObj.AddComponent<AudioListener>();
+    }
+
+    // Convenience overload used by the restart flow and EditMode tests.
+    private void NewGame()
+    {
         NewGame(mode);
     }
 
@@ -60,7 +75,7 @@ public sealed class GameBootstrap : MonoBehaviour
         sim = new Simulation((uint)(12345 + System.Environment.TickCount % 100000), m);
         foreach (CardId c in System.Enum.GetValues(typeof(CardId)))
             if (Simulation.CardInMode(m, c) && c != CardId.PurgeSpore) { selected = c; break; }
-        selectedMod = -1; recallMode = false;
+        selectedMod = -1; recallMode = false; acc = 0f;
     }
 
     private GameObject modelRoot;

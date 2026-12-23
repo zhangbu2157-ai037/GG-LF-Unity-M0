@@ -322,6 +322,10 @@ still drives unconverted protocols; the Web-rule engine lives in
    types are alive, the wave banner area now shows a red
    「混合科技失稳 · 冲突巨构每秒损失 100 耐久」 warning, so the drain is
    visible before watching HP bars.
+- **Shieldman self-exclusion**: its periodic shield grant now skips the
+   shieldman itself (matching Web `updateShieldman`'s `ally !== unit` filter);
+   nearby allies still receive the grant. Full per-source shield caps remain
+   an open parity item.
 - Unity EditMode suite: 86 tests, all green (legacy + canonical).
 - **Mote/HUD player build check**: rebuilt and ran the current native player at
    1920×1080 after the mote, expansion-shift and drift changes. Build reported

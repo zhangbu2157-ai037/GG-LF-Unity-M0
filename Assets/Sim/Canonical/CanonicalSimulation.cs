@@ -1918,6 +1918,7 @@ namespace GeneGearSim.Canonical
                     foreach (var ally in Units)
                     {
                         if (!ally.Alive) continue;
+                        if (ally == u) continue;
                         if (Math.Abs(ally.Row - u.Row) > u.Range || Math.Abs(ally.Col - u.Col) > u.Range) continue;
                         ally.ShieldMax = Math.Max(ally.ShieldMax, cap);
                         if (ally.ShieldHp < ally.ShieldMax)

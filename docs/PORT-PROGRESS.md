@@ -111,6 +111,11 @@ still drives unconverted protocols; the Web-rule engine lives in
    inherited counters. The card rail also shows each card's glyph. The diamond
    board and 5/7/9+ layouts were enlarged to match the Web screenshot scale,
    with a dark green background and the Web resource labels.
+- **Canonical HUD layout pass**: top-centre HOSTILE CONTACT / wave name / sub
+   banner (matches campaign and endless names), left batlog panel, bottom-left
+   five-slot bench with tokenized unit cards and the 回收 toggle, plus an
+   adaptive log width for larger boards. The previously duplicated bench rail
+   was removed. A player screenshot was checked at 1920×1080.
 - Unity EditMode suite: 56 tests, all green (legacy + canonical).
 
 ## Not yet in canonical engine

@@ -163,6 +163,7 @@ public sealed partial class GameBootstrap
         DrawCanonicalBoard(W, H);
         DrawCanonicalRail(W, H);
         DrawCanonicalFeed(W, H);
+        DrawCanonicalBench(W, H);
         if (canonInspected != null && canonInspected.Alive) DrawCanonicalInspector(W, H);
         GUI.enabled = wasEnabled;
         if (paused && !showHelp) DrawPause(W, H);
@@ -195,11 +196,25 @@ public sealed partial class GameBootstrap
 
     private void DrawCanonicalPhase(float W, float H)
     {
+        if (!CanonPlaying(canon.Phase)) return;
+        string waveName = "无尽回响 " + canon.ActiveWaveId;
+        string waveSub = "三条协议的边界正在互相吞噬。";
+        if (!canon.Endless)
+        {
+            var wave = GameData.Waves[Math.Min(canon.WaveIndex, GameData.Waves.Length - 1)];
+            waveName = wave.Name;
+            waveSub = wave.Sub;
+        }
+        float cx = (W - 300f) * .5f + 6f;
+        GUI.Label(new Rect(cx - 360, 70, 720, 18),
+            "HOSTILE CONTACT  —  THREAT " + canon.ActiveWaveId.ToString("00"), Center(GglfUi.Small, GglfUi.Dim));
+        GUI.Label(new Rect(cx - 360, 88, 720, 38), waveName, Center(Sized(GglfUi.H2, 30), GglfUi.Text));
+        GUI.Label(new Rect(cx - 360, 126, 720, 20), waveSub, Center(GglfUi.Small, GglfUi.Dim));
         if (canon.Phase == SimPhase.Prep)
         {
             int bonus = Math.Max(0, Math.Min(36, (int)Math.Floor(canon.PrepRemaining * 1.7)));
-            GUI.Label(new Rect(300, 72, 620, 24), "布防窗口 · 下一波开始倒计时 " + canon.PrepRemaining.ToString("0.0") + "s", Bold(GglfUi.Label));
-            if (GUI.Button(new Rect(720, 69, 170, 30), "提前开战  +" + bonus, GglfUi.Ghost))
+            GUI.Label(new Rect(cx - 360, 156, 360, 24), "布防窗口 · 下一波开始倒计时 " + canon.PrepRemaining.ToString("0.0") + "s", Bold(GglfUi.Label));
+            if (GUI.Button(new Rect(cx + 190, 153, 170, 30), "提前开战  +" + bonus, GglfUi.Ghost))
             {
                 int got = canon.EarlyStartWave();
                 if (got >= 0) feed.Add("提前开战，回收 " + got + " 能量。");
@@ -207,7 +222,8 @@ public sealed partial class GameBootstrap
         }
         else if (canon.Phase == SimPhase.Wave)
         {
-            GUI.Label(new Rect(300, 72, 620, 24), "第 " + canon.ActiveWaveId + " 波 · 场上敌人 " + canon.Enemies.Count, Bold(GglfUi.Label));
+            GUI.Label(new Rect(cx - 360, 156, 720, 24),
+                "第 " + canon.ActiveWaveId + " 波 · 场上敌人 " + canon.Enemies.Count, Bold(GglfUi.Label));
         }
     }
 
@@ -521,10 +537,25 @@ public sealed partial class GameBootstrap
         GUI.Label(new Rect(rx + 12, y, rw - 24, 58),
             FactionNames[(int)mode] + " · Canonical 规则\n右键取消预选 · Space 暂停 · F 切速 · M 静音\nEnter 提前开战 · 1–6 选卡", GglfUi.Small);
 
-        float benchY = H - 214f;
-        GUI.Label(new Rect(rx + 12, benchY, rw - 90, 20),
+    }
+
+    private void DrawCanonicalFeed(float W, float H)
+    {
+        float width = canon.Rows >= 9 ? 146f : 248f;
+        var r = new Rect(20, 136, width, 122);
+        GglfUi.Box(r, new Color(.045f, .08f, .06f, .88f), GglfUi.Line);
+        int show = width < 200f ? 3 : 4;
+        int start = Math.Max(0, feed.Count - show);
+        for (int i = start; i < feed.Count; i++)
+            GUI.Label(new Rect(r.x + 8, r.y + 5 + (i - start) * 27, r.width - 16, 27), feed[i], GglfUi.Small);
+    }
+
+    private void DrawCanonicalBench(float W, float H)
+    {
+        float x = 30f, top = H - 140f;
+        GUI.Label(new Rect(x, top, 300, 20),
             "备战席  BENCH · " + canon.Bench.Count + "/" + canon.BenchCap, Bold(GglfUi.Label));
-        var recall = new Rect(rx + rw - 68, benchY - 1, 60, 23);
+        var recall = new Rect(x + 540, top - 1, 64, 23);
         GglfUi.Box(recall, canonRecallMode ? GglfUi.Panel2 : GglfUi.Panel,
             canonRecallMode ? GglfUi.Chaos : GglfUi.Line);
         if (GUI.Button(recall, "回收", GglfUi.Ghost))
@@ -535,16 +566,20 @@ public sealed partial class GameBootstrap
         }
         for (int i = 0; i < canon.BenchCap; i++)
         {
-            var slotRect = new Rect(rx + 8, benchY + 26 + i * 26, rw - 16, 23);
+            var slotRect = new Rect(x + i * 106f, top + 24f, 100f, 64f);
             if (i < canon.Bench.Count)
             {
                 var b = canon.Bench[i];
                 bool sel = canonBenchUnitId == b.Id;
                 GglfUi.Box(slotRect, sel ? GglfUi.Panel2 : GglfUi.Panel,
                     sel ? GglfUi.Human : GglfUi.Line);
-                string mods = (!string.IsNullOrEmpty(b.ModG) ? " G" : "") + (!string.IsNullOrEmpty(b.ModM) ? " M" : "");
-                GUI.Label(new Rect(slotRect.x + 7, slotRect.y + 2, slotRect.width - 10, 20),
-                    b.Def.Name + "  " + b.Hp.ToString("0") + mods, GglfUi.Small);
+                Color fc = GglfUi.FactionColor(FactionIndex(b.Def.Faction));
+                Circle(slotRect.x + 29, slotRect.y + 32, 35, new Color(fc.r, fc.g, fc.b, .55f));
+                Circle(slotRect.x + 29, slotRect.y + 32, 30, new Color(fc.r * .32f, fc.g * .32f, fc.b * .32f, .98f));
+                DrawGlyphIcon("g:" + b.Def.Glyph, new Rect(slotRect.x + 17, slotRect.y + 20, 24, 24),
+                    Color.Lerp(fc, Color.white, .55f));
+                GUI.Label(new Rect(slotRect.x + 48, slotRect.y + 7, 48, 50),
+                    CanonShort(b.CardId) + "\n" + b.Hp.ToString("0"), GglfUi.Small);
                 if (GUI.Button(slotRect, "", GUIStyle.none))
                 {
                     canonBenchUnitId = b.Id; canonCardArmed = false; canonPendingMod = null; canonRecallMode = false;
@@ -552,19 +587,10 @@ public sealed partial class GameBootstrap
             }
             else
             {
-                GglfUi.Box(slotRect, new Color(.06f, .08f, .09f, .9f), GglfUi.Line);
-                GUI.Label(slotRect, "—", Center(GglfUi.Small, GglfUi.Dim));
+                GglfUi.Box(slotRect, new Color(.055f, .08f, .07f, .88f), GglfUi.Line);
+                GUI.Label(slotRect, "0" + (i + 1), Center(GglfUi.Small, GglfUi.Dim));
             }
         }
-    }
-
-    private void DrawCanonicalFeed(float W, float H)
-    {
-        var r = new Rect(30, H - 128, Math.Min(620, W - 340), 92);
-        GglfUi.Box(r, new Color(.055f, .078f, .09f, .93f), GglfUi.Line);
-        int start = Math.Max(0, feed.Count - 3);
-        for (int i = start; i < feed.Count; i++)
-            GUI.Label(new Rect(r.x + 10, r.y + 5 + (i - start) * 24, r.width - 20, 24), feed[i], GglfUi.Small);
     }
 
     private void DrawCanonicalInspector(float W, float H)

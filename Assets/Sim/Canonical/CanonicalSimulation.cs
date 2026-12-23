@@ -424,7 +424,7 @@ namespace GeneGearSim.Canonical
                     mult *= Math.Pow(1 - cut, accelerators);
                 }
             }
-            if (FactionHas("third"))
+            if (FactionHas("third") && !InfiniteEnergyActive)
             {
                 double drain = 0;
                 foreach (var u in Units)
@@ -446,6 +446,9 @@ namespace GeneGearSim.Canonical
                 if (!u.Alive || u.Def == null) continue;
                 double unitRate = u.Def.EnergyPerSecond;
                 if (u.Ability == "obs_curvature") unitRate = -Math.Max(0, Math.Min(u.Def.MaxDrain > 0 ? u.Def.MaxDrain : 16, u.CurveDrain));
+                if (unitRate < 0 && u.Ability != "obs_curvature" && FactionHas("third") && CurvatureCovers(u))
+                    unitRate *= GameData.Card("curvature_amp").CostFactor > 0
+                        ? GameData.Card("curvature_amp").CostFactor : 0.5;
                 if (unitRate == 0) continue;
                 if (unitRate < 0 && !allConsumers && !u.EnergyActive) continue;
                 rate += unitRate;
@@ -456,6 +459,40 @@ namespace GeneGearSim.Canonical
             if (amps > 0 && Math.Abs(rate) >= 1e-9)
                 rate = rate > 0 ? rate * Math.Pow(1.1, amps) : rate * Math.Pow(0.9, amps);
             return rate;
+        }
+
+        private bool CurvatureCovers(CanonicalUnit unit)
+        {
+            foreach (var c in Units)
+            {
+                if (!c.Alive || c == unit || c.Ability != "obs_curvature" || !c.EnergyActive) continue;
+                double radius = c.Def.AuraRadius > 0 ? c.Def.AuraRadius : 2;
+                if (Math.Abs(c.Row - unit.Row) <= radius && Math.Abs(c.Col - unit.Col) <= radius) return true;
+            }
+            return false;
+        }
+
+        private double ActiveCurvatureDrain()
+        {
+            double drain = 0;
+            foreach (var u in Units)
+                if (u.Alive && u.Ability == "obs_curvature" && u.EnergyActive)
+                    drain += Math.Max(0, Math.Min(u.Def.MaxDrain > 0 ? u.Def.MaxDrain : 16, u.CurveDrain));
+            return drain;
+        }
+
+        public bool SetCurvatureDrain(int unitId, double value)
+        {
+            foreach (var u in Units)
+            {
+                if (!u.Alive || u.Id != unitId || u.Ability != "obs_curvature") continue;
+                double max = u.Def.MaxDrain > 0 ? u.Def.MaxDrain : 16;
+                double next = Math.Round(Math.Max(0, Math.Min(max, value)));
+                if (Math.Abs(next - u.CurveDrain) < 1e-9) return false;
+                u.CurveDrain = next;
+                return true;
+            }
+            return false;
         }
 
         private void UpdateEnergySupply(double step)
@@ -573,7 +610,7 @@ namespace GeneGearSim.Canonical
             }
             if (!InBounds(row, col, Rows, Cols)) return Fail("目标不在草坪上");
             int radius = Math.Max(0, (int)Math.Floor(def.SpellRadius));
-            if (def.Ability == "obs_emp") radius = Math.Max(1, radius);
+            if (def.Ability == "obs_emp") radius = ActiveCurvatureDrain() >= 9 ? 2 : 1;
             if (def.Ability == "chaos_singularity_activation" || def.Ability == "chaos_emp_activation")
                 radius = Math.Max(2, radius);
             var spellCells = new List<int[]>();

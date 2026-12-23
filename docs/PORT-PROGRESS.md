@@ -99,7 +99,12 @@ still drives unconverted protocols; the Web-rule engine lives in
    through their own shields before HP. Spatial Observer now projects a 3x3
    phase-immunity aura while in space stance and is always phase-immune itself
    (psychic/execute bypass remains).
-- Unity EditMode suite: 55 tests, all green (legacy + canonical).
+- **Curvature dial**: inspector slider writes a rounded 0–16/s `CurveDrain`
+   (`SetCurvatureDrain`); 5% card cooldown reduction per point capped at 80%;
+   active curvature aura halves negative energy rates of other units within 2
+   cells; active drain >=9 expands EMP targeting from 3x3 to 5x5 (elevated
+   curvature drain is ignored under Infinite Energy).
+- Unity EditMode suite: 56 tests, all green (legacy + canonical).
 
 ## Not yet in canonical engine
 
@@ -108,8 +113,8 @@ still drives unconverted protocols; the Web-rule engine lives in
    accelerated rot cleanse, exact shield source caps and corruption/rot
    interaction edge cases.
 - Observer exact riders: spatial pull fields, full stance-driven spatial attack
-   envelopes, EMP radius from curvature drain,
-   curvature amp drain slider and allied energy discount.
+   envelopes and per-drain irregular EMP shapes (current implementation uses
+   the 3x3/5x5 threshold approximation).
 - Chaos original hidden progression, sandbox, art and full UI parity.
 
 ## Next order

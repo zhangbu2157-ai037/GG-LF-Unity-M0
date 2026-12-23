@@ -480,15 +480,27 @@ public sealed partial class GameBootstrap
 
     private void DrawCanonicalInspector(float W, float H)
     {
-        var r = new Rect(W - 676, H - 128, 330, 92);
-        GglfUi.Box(r, new Color(.055f, .078f, .09f, .93f), GglfUi.Line);
         var u = canonInspected;
+        bool curve = u.Ability == "obs_curvature";
+        var r = new Rect(W - 676, H - (curve ? 170f : 128f), 330, curve ? 140f : 92f);
+        GglfUi.Box(r, new Color(.055f, .078f, .09f, .93f), GglfUi.Line);
         GUI.Label(new Rect(r.x + 10, r.y + 4, r.width - 20, 20), u.Def.Name + "  " + u.Hp.ToString("0") + "/" + u.MaxHp.ToString("0"), Bold(GglfUi.Label));
         string mods = (string.IsNullOrEmpty(u.ModG) ? "—" : GameData.Mod(u.ModG).Name)
             + " / " + (string.IsNullOrEmpty(u.ModM) ? "—" : GameData.Mod(u.ModM).Name);
         GUI.Label(new Rect(r.x + 10, r.y + 25, r.width - 20, 18), "改造 " + mods + "   稳定 " + u.Stability.ToString("0"), GglfUi.Small);
         GUI.Label(new Rect(r.x + 10, r.y + 45, r.width - 20, 36),
             "共生 " + u.SynergyLevel + "  攻击 " + u.Damage.ToString("0") + "  间隔 " + u.Interval.ToString("0.00") + "s  击 " + u.Range.ToString("0.0"), GglfUi.Small);
+        if (curve)
+        {
+            double max = u.Def.MaxDrain > 0 ? u.Def.MaxDrain : 16;
+            var slider = new Rect(r.x + 10, r.y + 69, r.width - 92, 18);
+            float value = GUI.HorizontalSlider(slider, (float)u.CurveDrain, 0f, (float)max);
+            if (Math.Abs(value - u.CurveDrain) > 0.01f && canon.SetCurvatureDrain(u.Id, value))
+                feed.Add("曲率耗能 " + u.CurveDrain.ToString("0") + "/s，全卡冷却缩减 "
+                    + Math.Min(80, (int)(u.CurveDrain * 5)).ToString() + "%");
+            GUI.Label(new Rect(r.x + r.width - 78, r.y + 69, 68, 18),
+                "曲率 " + u.CurveDrain.ToString("0") + "/" + max.ToString("0"), GglfUi.Small);
+        }
     }
 
     private void DrawCanonicalEnd(float W, float H)

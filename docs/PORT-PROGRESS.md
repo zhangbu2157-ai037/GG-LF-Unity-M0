@@ -248,7 +248,13 @@ still drives unconverted protocols; the Web-rule engine lives in
    control-immune enemies now clear spatial DriftRow instead of carrying old
    momentum; control-immune enemies are pinned to zero as in Web. Added a
    stunned/immune regression test.
-- Unity EditMode suite: 76 tests, all green (legacy + canonical).
+- **Temporal rewind charm**: the chrono observer is initialised with its
+   one-shot charm. Lethal ordinary damage or an eat attempt now consumes the
+   charm instead: HP is clamped to 1, phase/immune-to-ordinary-damage begins for
+   10s, HP heals at MaxHP/5 per second for the first 5s, then the charm ends.
+   Bypass/erase kills skip it. State fields and cooldown timers save/restore.
+   Added a lethal-hit + heal regression test.
+- Unity EditMode suite: 77 tests, all green (legacy + canonical).
 - **Mote/HUD player build check**: rebuilt and ran the current native player at
    1920×1080 after the mote, expansion-shift and drift changes. Build reported
    0 errors; the captured game frame showed the glowing ✦ energy mote on the

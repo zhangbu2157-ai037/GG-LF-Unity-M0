@@ -1429,4 +1429,29 @@ public sealed class CanonicalSimulationTests
         s.Update(0.05);
         Assert.AreEqual(0.0, immune.DriftRow, 1e-12);
     }
+
+    [Test]
+    public void TemporalObserverRewindCharmPreventsLethalHitThenHealsWhilePhased()
+    {
+        var s = ThirdBoard();
+        Assert.IsTrue(s.TryDeploy("space_accumulator", 0, 0));
+        Assert.IsTrue(s.TryDeploy("protocol_tower", 0, 1));
+        Assert.IsTrue(s.TryDeploy("gravity_controller", 0, 2));
+        Assert.IsTrue(s.TryDeploy("curvature_amp", 0, 3));
+        Assert.IsTrue(s.TryDeploy("chrono_anchor", 3, 0));
+        var chrono = s.UnitAtCell(3, 0);
+        Assert.IsTrue(chrono.RewindCharm);
+        var attacker = s.SpawnEnemyAt("crawler", 3, 0.4, 10000);
+        attacker.Speed = 0; attacker.Damage = 1000; attacker.Interval = .05; attacker.AttackCooldown = 0;
+        s.Update(0.05);
+        Assert.IsTrue(chrono.Alive, "hp=" + chrono.Hp + " spent=" + chrono.RewindCharmSpent
+            + " charm=" + chrono.CharmPhase + " phase=" + chrono.PhaseTimer + " charmField=" + chrono.RewindCharm);
+        Assert.IsTrue(chrono.RewindCharmSpent);
+        Assert.AreEqual(1.0, chrono.Hp, 1e-9);
+        Assert.AreEqual(10.0, chrono.CharmPhase, 1e-9);
+        Assert.AreEqual(10.0, chrono.PhaseTimer, 1e-9);
+        for (int i = 0; i < 100; i++) s.Update(0.05);
+        Assert.AreEqual(chrono.MaxHp, chrono.Hp, 1e-6);
+        Assert.Greater(chrono.CharmPhase, 0.0);
+    }
 }

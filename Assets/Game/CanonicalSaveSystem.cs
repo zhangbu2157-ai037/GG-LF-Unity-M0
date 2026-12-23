@@ -36,6 +36,8 @@ public sealed class SaveUnit
     public double shieldHp, shieldMax, shieldAuraMax, lastShieldDamageAt;
     public bool obsHigh, obsSpace, obsScatter, energyActive;
     public double phaseTimer, highDecayTimer, empActivationTimer, hasteTimer, hasteBonus;
+    public bool rewindCharm, rewindCharmSpent;
+    public double charmPhase, charmHealTime;
     public double curveDrain;
     public double moveStartTime, moveDuration;
     public int moveFromRow, moveFromCol;
@@ -338,6 +340,8 @@ public static class CanonicalSaveSystem
             obsScatter = u.ObsScatter, phaseTimer = u.PhaseTimer, highDecayTimer = u.HighDecayTimer,
             empActivationTimer = u.EmpActivationTimer, hasteTimer = u.HasteTimer, hasteBonus = u.HasteBonus,
             energyActive = u.EnergyActive, curveDrain = u.CurveDrain
+            , rewindCharm = u.RewindCharm, rewindCharmSpent = u.RewindCharmSpent,
+            charmPhase = u.CharmPhase, charmHealTime = u.CharmHealTime
             , moveStartTime = u.MoveStartTime, moveDuration = u.MoveDuration,
             moveFromRow = u.MoveFromRow, moveFromCol = u.MoveFromCol
         };
@@ -361,6 +365,8 @@ public static class CanonicalSaveSystem
             ObsScatter = d.obsScatter, PhaseTimer = d.phaseTimer, HighDecayTimer = d.highDecayTimer,
             EmpActivationTimer = d.empActivationTimer, HasteTimer = d.hasteTimer, HasteBonus = d.hasteBonus,
             EnergyActive = d.energyActive, CurveDrain = d.curveDrain
+            , RewindCharm = d.rewindCharm, RewindCharmSpent = d.rewindCharmSpent,
+            CharmPhase = d.charmPhase, CharmHealTime = d.charmHealTime
             , MoveStartTime = d.moveStartTime, MoveDuration = d.moveDuration,
             MoveFromRow = d.moveFromRow, MoveFromCol = d.moveFromCol
         };

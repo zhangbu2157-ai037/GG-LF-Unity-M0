@@ -51,6 +51,9 @@ namespace GeneGearSim.Canonical
         public double LastShieldDamageAt;
         public bool ObsHigh, ObsSpace, ObsScatter;
         public double PhaseTimer, HighDecayTimer;
+        public bool RewindCharm, RewindCharmSpent;
+        public double CharmPhase, CharmHealTime;
+        public bool CharmBypassed;
         public double EmpActivationTimer;
         public double HasteTimer, HasteBonus;
         public readonly List<RadianceWave> RadWaves = new List<RadianceWave>();
@@ -778,6 +781,7 @@ namespace GeneGearSim.Canonical
                 Row = row, Col = col, Size = Math.Max(1, (int)Math.Round(def.Footprint)),
                 Hp = def.Hp, MaxHp = def.Hp, Damage = def.Dmg, Interval = def.Interval, Range = def.Range,
                 LastDamagedAt = Time, Cooldown = 0.35,
+                RewindCharm = def.RewindCharm,
                 EnergyActive = !(EnergyBrownout && def.EnergyPerSecond < 0)
             };
             Units.Add(u);
@@ -1275,8 +1279,31 @@ namespace GeneGearSim.Canonical
             damage = AbsorbUnitShield(unit, damage);
             if (ActiveUnitCountWith("chaos_curvature_collector") > 0)
                 damage = Math.Min(damage, Math.Max(1, unit.Hp * 0.5));
+            if (damage > 0 && unit.Hp - damage <= 0
+                && unit.RewindCharm && !unit.RewindCharmSpent)
+            {
+                if (!bypassPhase)
+                {
+                    unit.Hp = 1;
+                    ActivateRewindCharm(unit);
+                    return;
+                }
+                unit.CharmBypassed = true;
+            }
             if (damage > 0) unit.Hp -= damage;
             unit.LastDamagedAt = Time;
+        }
+
+        private bool ActivateRewindCharm(CanonicalUnit unit)
+        {
+            if (unit == null || !unit.Alive || !unit.RewindCharm || unit.RewindCharmSpent) return false;
+            unit.RewindCharmSpent = true;
+            unit.CharmPhase = 10;
+            unit.CharmHealTime = 5;
+            unit.Hp = Math.Max(1, Math.Min(unit.MaxHp, unit.Hp));
+            unit.PhaseTimer = Math.Max(unit.PhaseTimer, 10);
+            EmitSound("chrono");
+            return true;
         }
 
         private double AbsorbUnitShield(CanonicalUnit unit, double damage)
@@ -1646,6 +1673,23 @@ namespace GeneGearSim.Canonical
             {
                 var u = Units[i];
                 if (!u.Alive) continue;
+                if (u.CharmPhase > 0)
+                {
+                    u.PhaseTimer = Math.Max(u.PhaseTimer, u.CharmPhase);
+                    u.CharmPhase = Math.Max(0, u.CharmPhase - step);
+                    if (u.CharmHealTime > 0)
+                    {
+                        double slice = Math.Min(step, u.CharmHealTime);
+                        u.Hp = Math.Min(u.MaxHp, u.Hp + (u.MaxHp / 5) * slice);
+                        u.CharmHealTime = Math.Max(0, u.CharmHealTime - slice);
+                    }
+                    if (u.CharmPhase <= 0)
+                    {
+                        u.CharmHealTime = 0;
+                        u.RewindCharm = false;
+                        u.RewindCharmSpent = true;
+                    }
+                }
                 if (u.Ability != "obs_phase" && u.PhaseTimer > 0)
                     u.PhaseTimer = Math.Max(0, u.PhaseTimer - step);
                 u.BonusCooldown = Math.Max(0, u.BonusCooldown - step);
@@ -2612,7 +2656,13 @@ namespace GeneGearSim.Canonical
                     else if (e.EatLeft <= 0)
                     {
                         var victim = e.EatTarget;
-                        if (victim.Shield > 0)
+                        if (victim.RewindCharm && !victim.RewindCharmSpent)
+                        {
+                            ActivateRewindCharm(victim);
+                            e.StunTimer = Math.Max(e.StunTimer, 1.6);
+                            e.EatLeft = -1; e.EatTarget = null; e.AttackCooldown = 0.5;
+                        }
+                        else if (victim.Shield > 0)
                         {
                             victim.Shield -= 1;
                             victim.Hp = Math.Max(1, victim.Hp);
@@ -3214,6 +3264,14 @@ namespace GeneGearSim.Canonical
                 if (!Units[i].Alive)
                 {
                     var dead = Units[i];
+                    if (!dead.CharmBypassed && dead.RewindCharm && !dead.RewindCharmSpent)
+                    {
+                        dead.Hp = 1;
+                        dead.CharmBypassed = false;
+                        ActivateRewindCharm(dead);
+                        continue;
+                    }
+                    dead.CharmBypassed = false;
                     EmitSound("unitDown");
                     var mods = new List<string>();
                     if (!string.IsNullOrEmpty(dead.ModG)) mods.Add(dead.ModG);

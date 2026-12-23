@@ -68,8 +68,10 @@ with "Web parity".
 2. **Sandbox/codex**: the headless arena core now exists
    (`CanonicalSimulation.CreateSandbox` / `StepSandbox`, neutral 5×5 with a
    centered observed unit, real combat passes, and the Web five-enemy arena
-   layout via `SpawnSandboxArenaEnemies`), but the codex observation log/report
-   and its browser-style UI are not ported yet.
+   layout via `SpawnSandboxArenaEnemies`). A minimal native codex overlay is
+   reachable from the title (live board, stats, enemy HP, card cycling, restart,
+   back), but the observation log/report detail and browser-style art are not
+   ported yet.
 3. **Movement / fields**: redeploys follow the cell-corner path in real time
    with intermediate Row/Col cell sync and combat, mid-walk rerouting to a
    nearest free cell from the fractional path anchor, and destination

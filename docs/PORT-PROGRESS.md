@@ -389,6 +389,14 @@ still drives unconverted protocols; the Web-rule engine lives in
    the Web arena's representatives in rows 0–4 at the rightmost column:
    biter, blightlord, crawler, wallbreaker, silencer. Added a layout test
    (types, rows, ColF=4, count) for parity with Web's `arenaEnemyLayout`.
+- **Codex overlay UI**: the title now has a 图鉴演练 button opening a native
+   codex screen: neutral 5×5 board with live unit/enemy cells and HP, five
+   real arena enemies, observed-unit stats/description, previous/next unit
+   cycling (all 40 card definitions filtered to unit cards), restart and back
+   controls, and sound-queue draining while stepping the sandbox. Captured
+   1920×1080 screenshot in the player: readable title/unit header, live enemy
+   HP/cells, full right-side stats panel (after fixing initial header clip).
+   The observation log/report detail is still not ported.
 - Unity EditMode suite: 97 tests, all green (legacy + canonical).
 - **Latest player launch sanity**: rebuilt the native player with the
    mixed-tech instability, blocked-time hunger, immune-reality, rewind-charm

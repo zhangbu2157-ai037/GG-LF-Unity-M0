@@ -133,6 +133,7 @@ public sealed partial class GameBootstrap : MonoBehaviour
             if (modelTimer > 0.4f) { modelTimer = 0f; SyncModels(); }
         }
         DrainCanonicalAudio();
+        if (codexOpen) { UpdateCodex(); return; }
         if (onTitle || paused || showHelp) return;
         if (canonMode)
         {
@@ -206,6 +207,12 @@ public sealed partial class GameBootstrap : MonoBehaviour
         Matrix4x4 previousMatrix = GUI.matrix;
         GUI.matrix = Matrix4x4.TRS(new Vector3(uiOffsetX, uiOffsetY, 0f), Quaternion.identity, new Vector3(uiScale, uiScale, 1f));
         HandleShortcuts();
+        if (codexOpen)
+        {
+            DrawCodex();
+            GUI.matrix = previousMatrix;
+            return;
+        }
         if (canonMode && !onTitle)
         {
             DrawCanonicalGame();
@@ -391,6 +398,9 @@ public sealed partial class GameBootstrap : MonoBehaviour
         var helpRect = new Rect(hx + 266, hy + 452, 130, 50);
         GglfUi.Box(helpRect, GglfUi.Panel, GglfUi.Line);
         if (GUI.Button(helpRect, "玩法简报", GglfUi.Ghost)) showHelp = true;
+        var codexRect = new Rect(hx + 404, hy + 452, 130, 50);
+        GglfUi.Box(codexRect, GglfUi.Panel, GglfUi.Line);
+        if (GUI.Button(codexRect, "图鉴演练", GglfUi.Ghost)) OpenCodexCard(codexCardId);
         if (CanonicalSaveSystem.HasSave(currentSlot))
         {
             var continueRect = new Rect(hx, hy + 514, 250, 38);

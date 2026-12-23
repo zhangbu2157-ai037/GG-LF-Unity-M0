@@ -145,6 +145,10 @@ still drives unconverted protocols; the Web-rule engine lives in
    `-N` floaters above damaged enemy and unit tokens (aggregates per frame,
    cap 140, fade after .75s; traces reset on new game/load). No simulation
    state is changed by this HUD-only feature.
+- **Hit flash and heal floaters**: a detected HP drop also lights a short
+   (0.18s) warm halo around the damaged token, and HP increases of >=8 spawn a
+   green `+N` floater (small passive regen is intentionally ignored). These
+   use the same per-frame HP trace and remain HUD-only.
 - **Post-HUD player build check**: rebuilt the native player after the rail,
    inspector, hostile-signals, projectile, damage-floater and audio-feedback
    changes; ran it at 1920×1080 and captured a combat frame. The screenshot

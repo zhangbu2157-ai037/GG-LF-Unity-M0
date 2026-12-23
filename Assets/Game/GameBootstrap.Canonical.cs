@@ -20,10 +20,12 @@ public sealed partial class GameBootstrap
     private int canonSavedCleared;
     private SimPhase canonSavedPhase;
     private bool canonResultRecorded;
-    private struct CanonFloater { public double Row, Col, Amount; public float Life, MaxLife; }
+    private struct CanonFloater { public double Row, Col, Amount; public float Life, MaxLife; public bool Heal; }
     private readonly List<CanonFloater> canonFloaters = new List<CanonFloater>();
     private readonly Dictionary<int, double> canonEnemyHpTrace = new Dictionary<int, double>();
     private readonly Dictionary<int, double> canonUnitHpTrace = new Dictionary<int, double>();
+    private readonly Dictionary<int, float> canonEnemyHitFlash = new Dictionary<int, float>();
+    private readonly Dictionary<int, float> canonUnitHitFlash = new Dictionary<int, float>();
     private static Texture2D canonDiamond;
     private static Texture2D glyphAtlas;
     private static Dictionary<string, int> glyphCells;
@@ -357,6 +359,8 @@ public sealed partial class GameBootstrap
         canonFloaters.Clear();
         canonEnemyHpTrace.Clear();
         canonUnitHpTrace.Clear();
+        canonEnemyHitFlash.Clear();
+        canonUnitHitFlash.Clear();
     }
 
     private void TrackCanonicalCombatText()
@@ -376,6 +380,12 @@ public sealed partial class GameBootstrap
             {
                 if (canonFloaters.Count < 140)
                     canonFloaters.Add(new CanonFloater { Row = e.PosRow, Col = e.ColF, Amount = last - e.Hp, Life = .75f, MaxLife = .75f });
+                canonEnemyHitFlash[e.Id] = Time.unscaledTime + .18f;
+            }
+            else if (e.Alive && canonEnemyHpTrace.TryGetValue(e.Id, out last) && e.Hp - last >= 8)
+            {
+                if (canonFloaters.Count < 140)
+                    canonFloaters.Add(new CanonFloater { Row = e.PosRow, Col = e.ColF, Amount = e.Hp - last, Life = .75f, MaxLife = .75f, Heal = true });
             }
             canonEnemyHpTrace[e.Id] = e.Hp;
         }
@@ -386,6 +396,12 @@ public sealed partial class GameBootstrap
             {
                 if (canonFloaters.Count < 140)
                     canonFloaters.Add(new CanonFloater { Row = u.Row, Col = u.Col, Amount = last - u.Hp, Life = .75f, MaxLife = .75f });
+                canonUnitHitFlash[u.Id] = Time.unscaledTime + .18f;
+            }
+            else if (u.Alive && canonUnitHpTrace.TryGetValue(u.Id, out last) && u.Hp - last >= 8)
+            {
+                if (canonFloaters.Count < 140)
+                    canonFloaters.Add(new CanonFloater { Row = u.Row, Col = u.Col, Amount = u.Hp - last, Life = .75f, MaxLife = .75f, Heal = true });
             }
             canonUnitHpTrace[u.Id] = u.Hp;
         }
@@ -428,6 +444,9 @@ public sealed partial class GameBootstrap
                         ux = boardCx + (float)(cf - rf) * cellW * .5f;
                         uy = topY + (float)(rf + cf + 1) * cellH * .5f - 2f;
                     }
+                    if (canonUnitHitFlash.TryGetValue(unit.Id, out float unitFlashUntil)
+                        && unitFlashUntil > Time.unscaledTime)
+                        Circle(ux, uy, token + 10, new Color(1f, .90f, .72f, .28f));
                     Circle(ux, uy, token + 5, new Color(fc.r, fc.g, fc.b, .55f));
                     Circle(ux, uy, token, new Color(fc.r * .32f, fc.g * .32f, fc.b * .32f, .98f));
                     DrawGlyphIcon("g:" + unit.Def.Glyph, new Rect(ux - glyphSize / 2, uy - glyphSize / 2, glyphSize, glyphSize),
@@ -455,6 +474,9 @@ public sealed partial class GameBootstrap
             Color ec = e.Elite ? GglfUi.Chaos : new Color(.88f, .34f, .28f);
             float etoken = Mathf.Min(35f, cellH * .55f);
             float eglyph = etoken * .92f;
+            if (canonEnemyHitFlash.TryGetValue(e.Id, out float enemyFlashUntil)
+                && enemyFlashUntil > Time.unscaledTime)
+                Circle(ex, ey, etoken + 9, new Color(1f, .92f, .72f, .28f));
             Circle(ex, ey, etoken + 4, new Color(ec.r, ec.g, ec.b, .50f));
             Circle(ex, ey, etoken, new Color(.16f, .045f, .04f, .98f));
             DrawGlyphIcon("e:" + e.TypeId, new Rect(ex - eglyph / 2, ey - eglyph / 2, eglyph, eglyph),
@@ -507,10 +529,11 @@ public sealed partial class GameBootstrap
             float rise = Mathf.Clamp01(1f - f.Life / f.MaxLife);
             float fx = boardCx + (float)(f.Col - f.Row) * cellW * 0.5f;
             float fy = topY + (float)(f.Row + f.Col + 1) * cellH * 0.5f - 30f - rise * 24f;
+            float fade = Mathf.Clamp01(f.Life / .3f);
             var style = Center(Bold(Sized(GglfUi.Small, 14)),
-                new Color(.96f, .46f, .35f, Mathf.Clamp01(f.Life / .3f)));
+                f.Heal ? new Color(.58f, .94f, .55f, fade) : new Color(.96f, .46f, .35f, fade));
             GUI.Label(new Rect(fx - 40f, fy, 80f, 22f),
-                "-" + Mathf.Max(1, Mathf.RoundToInt((float)f.Amount)).ToString(), style);
+                (f.Heal ? "+" : "-") + Mathf.Max(1, Mathf.RoundToInt((float)f.Amount)).ToString(), style);
         }
     }
 

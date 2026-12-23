@@ -86,7 +86,14 @@ still drives unconverted protocols; the Web-rule engine lives in
    background. `M` toggles mute; `gg_lawn_muted` persists via PlayerPrefs.
    Simulation emits sound events for card placement, tactics, waves, kills,
    leaks, mod installs/excisions, forge/inherit, EMP and observer actions.
-- Unity EditMode suite: 51 tests, all green (legacy + canonical).
+- **Save / continue**: `CanonicalSaveSystem` writes a versioned JSON snapshot
+   under `Application.persistentDataPath` (atomic tmp→move) with full simulation
+   state: RNG, phase/timers/resources, board/Cards, units/bench with mods and
+   stability, enemies with inheritance/history/targets, projectiles, pending
+   shots, acid, corpses, lens/activation/shock fields, graveyard, warehouse,
+   spawn queue/batches/pulse. Title shows local-save status and a 继续上局
+   button; auto-save runs after each cleared wave and on win/loss.
+- Unity EditMode suite: 52 tests, all green (legacy + canonical).
 
 ## Not yet in canonical engine
 
@@ -98,11 +105,10 @@ still drives unconverted protocols; the Web-rule engine lives in
 - Observer exact riders: spatial observer projected phase/pull fields, full
    stance-driven spatial attack envelopes, EMP radius from curvature drain,
    curvature amp drain slider and allied energy discount.
-- Chaos original hidden/save progression; saves, sandbox, art and full
-   UI parity.
+- Chaos original hidden progression, sandbox, art and full UI parity.
 
 ## Next order
 
 1. Complete Observer spatial fields and curvature slider, then Arkfall riders.
-2. Add save/load and original progression; then remaining simulation parity.
-3. Move runner/save/sandbox screens to canonical, then audio, art and polish.
+2. Finish remaining Observer/Arkfall/Chaos parity and progression.
+3. Add sandbox/settings screens, then art and final UI polish.

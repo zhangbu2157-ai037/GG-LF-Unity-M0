@@ -876,4 +876,51 @@ public sealed class CanonicalSimulationTests
         Assert.Greater(e.ColF, 4.9);
         Assert.AreEqual(999.0, e.Hp, 1e-9);
     }
+
+    [Test]
+    public void CanonicalSaveRoundTripRestoresBoardUnitsEnemiesAndCards()
+    {
+        var s = RootedPlantBoard();
+        Assert.IsTrue(s.TryDeploy("sym_amp", 3, 3));
+        Assert.IsTrue(s.TryDeploy("sprout", 3, 4));
+        Assert.IsTrue(s.AddModPart("photoskin"));
+        Assert.IsTrue(s.TryEquip("photoskin", 3, 4));
+        Assert.IsTrue(s.AddModPart("selfgear"));
+        var enemy = s.SpawnEnemyAt("crawler", 2, 5.0, 1000);
+        enemy.Speed = 0;
+        s.Update(0.05);
+        double time = s.Time;
+        double prep = s.PrepRemaining;
+        double energy = s.Energy;
+        double cooldown = s.Slot("sprout").Cooldown;
+        var before = s.UnitAtCell(3, 4);
+        string slot = "canonical-test-roundtrip";
+        CanonicalSaveSystem.Save(s, slot);
+        Assert.IsTrue(CanonicalSaveSystem.HasSave(slot));
+        var loaded = CanonicalSaveSystem.Load(slot);
+        Assert.IsNotNull(loaded);
+        Assert.AreEqual("plant", loaded.FactionId);
+        Assert.AreEqual(s.Rows, loaded.Rows);
+        Assert.AreEqual(s.Cols, loaded.Cols);
+        Assert.AreEqual(time, loaded.Time, 1e-9);
+        Assert.AreEqual(prep, loaded.PrepRemaining, 1e-9);
+        Assert.AreEqual(energy, loaded.Energy, 1e-9);
+        Assert.AreEqual(cooldown, loaded.Slot("sprout").Cooldown, 1e-9);
+        Assert.AreEqual(2, loaded.Units.Count);
+        Assert.AreEqual(1, loaded.Enemies.Count);
+        Assert.AreEqual(enemy.Hp, loaded.Enemies[0].Hp, 1e-9);
+        Assert.AreEqual(s.Warehouse.Count, loaded.Warehouse.Count);
+        Assert.IsTrue(loaded.Warehouse.Contains("selfgear"));
+        var after = loaded.UnitAtCell(3, 4);
+        Assert.IsNotNull(after);
+        Assert.AreEqual(before.CardId, after.CardId);
+        Assert.AreEqual(before.Hp, after.Hp, 1e-9);
+        Assert.AreEqual("photoskin", after.ModG);
+        Assert.AreEqual(before.Stability, after.Stability, 1e-9);
+        Assert.AreEqual(WebTerrain.Root, loaded.Cells[3, 4].Terrain);
+        loaded.Update(0.05);
+        Assert.AreEqual(time + 0.05, loaded.Time, 1e-9);
+        CanonicalSaveSystem.Clear(slot);
+        Assert.IsFalse(CanonicalSaveSystem.HasSave(slot));
+    }
 }

@@ -1395,6 +1395,13 @@ namespace GeneGearSim.Canonical
 
         public void Step() { Update(DefaultStep); }
 
+        public void RecalculateAfterLoad()
+        {
+            spawnPulseSet.Clear();
+            foreach (var id in SpawnPulseIds) spawnPulseSet.Add(id);
+            RefreshPlantSynergy();
+        }
+
         private static bool AnyAlive(List<CanonicalEnemy> enemies)
         {
             foreach (var e in enemies) if (e.Alive) return true;

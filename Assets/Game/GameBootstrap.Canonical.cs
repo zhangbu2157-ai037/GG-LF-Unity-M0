@@ -17,6 +17,8 @@ public sealed partial class GameBootstrap
     private int canonLibraryTab;
     private bool canonRecallMode;
     private int canonBenchUnitId = -1;
+    private int canonSavedCleared;
+    private SimPhase canonSavedPhase;
     private static Texture2D canonDiamond;
 
     private static bool CanonPlaying(SimPhase p)
@@ -35,6 +37,9 @@ public sealed partial class GameBootstrap
         canonLibraryTab = 0;
         canonRecallMode = false;
         canonBenchUnitId = -1;
+        CanonicalSaveSystem.Clear();
+        canonSavedCleared = 0;
+        canonSavedPhase = SimPhase.Prep;
         canonCardArmed = true;
         canonSelectedCard = canon.Cards.Count > 0 ? canon.Cards[0].DefId : "sym_amp";
         canonPendingMod = null;
@@ -51,6 +56,43 @@ public sealed partial class GameBootstrap
         if (canon == null || canon.SoundEvents.Count == 0) return;
         for (int i = 0; i < canon.SoundEvents.Count; i++) GglfAudio.Play(canon.SoundEvents[i]);
         canon.SoundEvents.Clear();
+    }
+
+    private void UpdateCanonicalSave()
+    {
+        if (canon == null) return;
+        bool ended = canon.Phase == SimPhase.Won || canon.Phase == SimPhase.Lost;
+        if (canon.ClearedWave != canonSavedCleared || (ended && canonSavedPhase != canon.Phase))
+        {
+            canonSavedCleared = canon.ClearedWave;
+            canonSavedPhase = canon.Phase;
+            CanonicalSaveSystem.Save(canon);
+        }
+    }
+
+    private void LoadCanonicalSave()
+    {
+        var loaded = CanonicalSaveSystem.Load();
+        if (loaded == null)
+        {
+            feed.Add("存档读取失败，将从新对局开始。");
+            return;
+        }
+        canon = loaded;
+        canonMode = true;
+        onTitle = false; paused = false; showHelp = false; acc = 0f; speed = 1;
+        canonLibraryTab = 0; canonRecallMode = false; canonBenchUnitId = -1;
+        canonCardArmed = false; canonPendingMod = null; canonInspected = null;
+        canonSelectedCard = canon.Cards.Count > 0 ? canon.Cards[0].DefId : "sym_amp";
+        if (canon.FactionId == "human") mode = ProtocolMode.Ark;
+        else if (canon.FactionId == "third") mode = ProtocolMode.Observer;
+        else if (canon.FactionId == "chaos") mode = ProtocolMode.Mixed;
+        else mode = ProtocolMode.Symbiosis;
+        canonSavedCleared = canon.ClearedWave;
+        canonSavedPhase = canon.Phase;
+        if (modelRoot != null) modelRoot.SetActive(false);
+        feed.Clear();
+        feed.Add("已读取上局存档：" + FactionNames[(int)mode]);
     }
 
     private void HandleCanonicalShortcuts(Event e)

@@ -142,6 +142,7 @@ public sealed partial class GameBootstrap : MonoBehaviour
                 canon.Update(CanonicalSimulation.DefaultStep);
                 acc -= (float)CanonicalSimulation.DefaultStep;
             }
+            UpdateCanonicalSave();
             if (canon.Phase == SimPhase.Won && unlockedWave < 2)
             {
                 unlockedWave = 2;
@@ -292,7 +293,7 @@ public sealed partial class GameBootstrap : MonoBehaviour
         for (int i = 0; i < 4; i++) Seg(new Rect(W - 410 + i * 46, 40, 42, 26), rots[i], i == 0);
         GglfUi.Box(new Rect(W - 210, 22, 182, 48), GglfUi.Panel, GglfUi.Line);
         GUI.Label(new Rect(W - 196, 28, 160, 16), "守备者档案 / SAVE", GglfUi.Small);
-        GUI.Label(new Rect(W - 196, 46, 160, 20), "未登记 · 03 号草坪", GglfUi.Label);
+        GUI.Label(new Rect(W - 196, 46, 160, 20), CanonicalSaveSystem.HasSave() ? "已登记 · 03 号草坪" : "未登记 · 03 号草坪", GglfUi.Label);
 
         // hero
         float hx = 48, hy = H * 0.17f;
@@ -320,7 +321,13 @@ public sealed partial class GameBootstrap : MonoBehaviour
         var helpRect = new Rect(hx + 266, hy + 452, 130, 50);
         GglfUi.Box(helpRect, GglfUi.Panel, GglfUi.Line);
         if (GUI.Button(helpRect, "玩法简报", GglfUi.Ghost)) showHelp = true;
-        GUI.Label(new Rect(hx, hy + 515, 460, 18), "鼠标/触控    零依赖 Canvas    独立分支 · feature/lawn-fragments", GglfUi.Small);
+        if (CanonicalSaveSystem.HasSave())
+        {
+            var continueRect = new Rect(hx, hy + 514, 250, 38);
+            GglfUi.Box(continueRect, GglfUi.Panel2, GglfUi.Plant);
+            if (GUI.Button(continueRect, "继续上局  ↻", GglfUi.Ghost)) LoadCanonicalSave();
+        }
+        GUI.Label(new Rect(hx, hy + 560, 460, 18), "鼠标/触控    零依赖 Canvas    独立分支 · feature/lawn-fragments", GglfUi.Small);
 
         // faction cards
         float fx = W * 0.52f, fw = W - fx - 40;

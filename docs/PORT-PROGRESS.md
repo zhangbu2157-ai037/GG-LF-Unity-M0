@@ -289,6 +289,12 @@ still drives unconverted protocols; the Web-rule engine lives in
    spatial area/space row band, ranger circle in space, etc. Non-attacking
    buildings are not tinted. This is a display approximation of the live
    envelopes, not the full Web range-outline renderer.
+- **Range-preview player check**: rebuilt the native player (0 errors, exit 0)
+   and captured 1920×1080 with a deployed multi-shooter selected: the
+   inspector showed 多头发射手 / HP 300, a green outer selection ring was
+   visible, and its forward three-row amber preview region was drawn. (A
+   missing sym_core in the first temp probe made that screenshot invalid; the
+   corrected build includes sym_core and shows the inspector.)
 - **12-second autosave**: canonical play now also snapshots every 12 simulated
    seconds in prep/wave (in addition to wave-clear and terminal saves), using
    the selected profile slot. The save clock is reset on new game and resumes

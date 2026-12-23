@@ -411,6 +411,12 @@ still drives unconverted protocols; the Web-rule engine lives in
    A first native replay of its 975 action records diverged by wave 5 because
    collect/bench/install-mod replay mapping is not equivalent (505 actions
    accepted, 470 failed), so this is a Web reference, not a native proof yet.
+   A follow-up diagnostic used the recorded collect values directly and
+   granted missing recorded mod inventory before each install: 579 actions
+   were then accepted, but the first energy mismatch still appeared at
+   t=41.84s (sym_amp at 2,0) and the run again diverged to wave 5. This points
+   at an economy/root-production timing difference, not just missing action
+   plumbing; the replay remains non-canonical and is not a test.
 - **Post-codex player sanity**: rebuilt the native player after the codex
    overlay, live stats/damage counter, end-screen score details and 97-test
    set: 0 compile errors. Title stayed alive for a 4s launch check with no

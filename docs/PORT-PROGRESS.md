@@ -86,6 +86,9 @@ still drives unconverted protocols; the Web-rule engine lives in
    background. `M` toggles mute; `gg_lawn_muted` persists via PlayerPrefs.
    Simulation emits sound events for card placement, tactics, waves, kills,
    leaks, mod installs/excisions, forge/inherit, EMP and observer actions.
+   UI selection (card tiles, tabs, mod buttons, bench slots, inspector and
+   hotkey card picks) now plays `select`; rejected placement/equip/redeploy/move
+   actions play `deny`, matching the Web feedback cue behaviour.
 - **Save / continue**: `CanonicalSaveSystem` writes a versioned JSON snapshot
    under `Application.persistentDataPath` (atomic tmp→move) with full simulation
    state: RNG, phase/timers/resources, board/Cards, units/bench with mods and

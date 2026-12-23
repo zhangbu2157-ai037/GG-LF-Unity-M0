@@ -142,6 +142,7 @@ public sealed partial class GameBootstrap
                 canonSelectedCard = canon.Cards[slot].DefId;
                 canonCardArmed = true; canonPendingMod = null;
                 canonRecallMode = false; canonBenchUnitId = -1;
+                GglfAudio.Play("select");
                 e.Use();
             }
             return;
@@ -428,7 +429,7 @@ public sealed partial class GameBootstrap
         if (canonRecallMode)
         {
             var unit = canon.UnitAtCell(row, col);
-            if (unit == null) { feed.Add("请选择场上的单位回收。"); return; }
+            if (unit == null) { feed.Add("请选择场上的单位回收。"); GglfAudio.Play("deny"); return; }
             if (canon.BenchUnit(unit.Id))
             {
                 feed.Add(unit.Def.Name + " 进入备战席。点击目标格可重新部署。");
@@ -436,7 +437,7 @@ public sealed partial class GameBootstrap
                 canonInspected = null;
                 canonRecallMode = false;
             }
-            else feed.Add(canon.LastError);
+            else { feed.Add(canon.LastError); GglfAudio.Play("deny"); }
             return;
         }
         if (canonBenchUnitId >= 0)
@@ -448,7 +449,7 @@ public sealed partial class GameBootstrap
                 canonBenchUnitId = -1;
                 canonInspected = benched;
             }
-            else feed.Add(canon.LastError);
+            else { feed.Add(canon.LastError); GglfAudio.Play("deny"); }
             return;
         }
         if (!string.IsNullOrEmpty(canonPendingMod))
@@ -459,7 +460,7 @@ public sealed partial class GameBootstrap
                 feed.Add("安装 " + GameData.Mod(canonPendingMod).Name + " @ " + (row + 1) + "," + (col + 1));
                 canonPendingMod = null;
             }
-            else feed.Add(canon.LastError);
+            else { feed.Add(canon.LastError); GglfAudio.Play("deny"); }
             canonInspected = canon.UnitAtCell(row, col);
             return;
         }
@@ -472,16 +473,16 @@ public sealed partial class GameBootstrap
                 feed.Add("部署 " + verdict.Def.Name + " @ " + (row + 1) + "," + (col + 1));
                 canonInspected = canon.UnitAtCell(row, col);
             }
-            else feed.Add(verdict.Reason);
+            else { feed.Add(verdict.Reason); GglfAudio.Play("deny"); }
             return;
         }
         var u = canon.UnitAtCell(row, col);
-        if (u != null) { canonInspected = u; return; }
+        if (u != null) { canonInspected = u; GglfAudio.Play("select"); return; }
         if (canonInspected != null && canonInspected.Alive && canonInspected.Def.MoveSpeed > 0)
         {
             if (canon.OrderUnitMove(canonInspected.Id, row, col))
                 feed.Add("移动指令 · " + canonInspected.Def.Name + " 正在赶往目标格。");
-            else feed.Add(canon.LastError);
+            else { feed.Add(canon.LastError); GglfAudio.Play("deny"); }
             return;
         }
         if (canon.TryExciseCorpseAt(row, col)) { feed.Add("切除残骸 @ " + (row + 1) + "," + (col + 1)); canonInspected = null; }
@@ -509,6 +510,7 @@ public sealed partial class GameBootstrap
                     canonLibraryTab = i;
                     canonCardArmed = false; canonPendingMod = null;
                     canonRecallMode = false; canonBenchUnitId = -1;
+                    GglfAudio.Play("select");
                 }
             }
             y += 30f;
@@ -537,6 +539,7 @@ public sealed partial class GameBootstrap
                 canonSelectedCard = def.Id; canonCardArmed = true; canonPendingMod = null;
                 canonRecallMode = false; canonBenchUnitId = -1;
                 canonInspected = null;
+                GglfAudio.Play("select");
             }
             shown++;
             if (shown % 2 == 0) y += 58f;
@@ -560,6 +563,7 @@ public sealed partial class GameBootstrap
                 canonPendingMod = pair.Key; canonCardArmed = false;
                 canonRecallMode = false; canonBenchUnitId = -1;
                 feed.Add("选择改造 " + pair.Value.Name + "，点击单位安装。");
+                GglfAudio.Play("select");
             }
             index++;
         }
@@ -593,6 +597,7 @@ public sealed partial class GameBootstrap
             canonRecallMode = !canonRecallMode;
             canonCardArmed = false; canonPendingMod = null; canonBenchUnitId = -1;
             if (canonRecallMode) feed.Add("选择场上单位回收到备战席。右键取消。");
+            GglfAudio.Play("select");
         }
         for (int i = 0; i < canon.BenchCap; i++)
         {
@@ -613,6 +618,7 @@ public sealed partial class GameBootstrap
                 if (GUI.Button(slotRect, "", GUIStyle.none))
                 {
                     canonBenchUnitId = b.Id; canonCardArmed = false; canonPendingMod = null; canonRecallMode = false;
+                    GglfAudio.Play("select");
                 }
             }
             else

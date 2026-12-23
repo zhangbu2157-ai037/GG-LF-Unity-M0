@@ -20,6 +20,10 @@ public sealed partial class GameBootstrap
     private int canonSavedCleared;
     private SimPhase canonSavedPhase;
     private bool canonResultRecorded;
+    private struct CanonFloater { public double Row, Col, Amount; public float Life, MaxLife; }
+    private readonly List<CanonFloater> canonFloaters = new List<CanonFloater>();
+    private readonly Dictionary<int, double> canonEnemyHpTrace = new Dictionary<int, double>();
+    private readonly Dictionary<int, double> canonUnitHpTrace = new Dictionary<int, double>();
     private static Texture2D canonDiamond;
     private static Texture2D glyphAtlas;
     private static Dictionary<string, int> glyphCells;
@@ -51,6 +55,7 @@ public sealed partial class GameBootstrap
         canonInspected = null;
         acc = 0f; speed = 1; paused = false; showHelp = false;
         selectedMod = -1; recallMode = false;
+        ResetCanonicalFloatHud();
         if (modelRoot != null) modelRoot.SetActive(false);
         feed.Clear();
         feed.Add(FactionNames[(int)mode] + " · Canonical 规则：选卡后点击菱形格部署。右键取消预选。");
@@ -96,6 +101,7 @@ public sealed partial class GameBootstrap
         canonSavedCleared = canon.ClearedWave;
         canonSavedPhase = canon.Phase;
         canonResultRecorded = canon.Phase == SimPhase.Won || canon.Phase == SimPhase.Lost;
+        ResetCanonicalFloatHud();
         if (modelRoot != null) modelRoot.SetActive(false);
         feed.Clear();
         feed.Add("已读取上局存档：" + FactionNames[(int)mode]);
@@ -346,8 +352,48 @@ public sealed partial class GameBootstrap
         }
     }
 
+    private void ResetCanonicalFloatHud()
+    {
+        canonFloaters.Clear();
+        canonEnemyHpTrace.Clear();
+        canonUnitHpTrace.Clear();
+    }
+
+    private void TrackCanonicalCombatText()
+    {
+        float dt = Time.unscaledDeltaTime;
+        for (int i = canonFloaters.Count - 1; i >= 0; i--)
+        {
+            var f = canonFloaters[i];
+            f.Life -= dt;
+            if (f.Life <= 0) canonFloaters.RemoveAt(i);
+            else canonFloaters[i] = f;
+        }
+        foreach (var e in canon.Enemies)
+        {
+            double last;
+            if (e.Alive && canonEnemyHpTrace.TryGetValue(e.Id, out last) && last - e.Hp >= 1)
+            {
+                if (canonFloaters.Count < 140)
+                    canonFloaters.Add(new CanonFloater { Row = e.PosRow, Col = e.ColF, Amount = last - e.Hp, Life = .75f, MaxLife = .75f });
+            }
+            canonEnemyHpTrace[e.Id] = e.Hp;
+        }
+        foreach (var u in canon.Units)
+        {
+            double last;
+            if (u.Alive && canonUnitHpTrace.TryGetValue(u.Id, out last) && last - u.Hp >= 1)
+            {
+                if (canonFloaters.Count < 140)
+                    canonFloaters.Add(new CanonFloater { Row = u.Row, Col = u.Col, Amount = last - u.Hp, Life = .75f, MaxLife = .75f });
+            }
+            canonUnitHpTrace[u.Id] = u.Hp;
+        }
+    }
+
     private void DrawCanonicalBoard(float W, float H)
     {
+        TrackCanonicalCombatText();
         int n = canon.Rows;
         float cellW = n <= 5 ? 160f : n <= 7 ? 152f : Mathf.Min(128f, 1280f / n);
         float cellH = n <= 5 ? 82f : n <= 7 ? 78f : Mathf.Min(65f, 650f / n);
@@ -429,6 +475,16 @@ public sealed partial class GameBootstrap
             Color pc = def != null ? GglfUi.FactionColor(FactionIndex(def.Faction)) : GglfUi.Text;
             Circle(px, py, 15, new Color(pc.r, pc.g, pc.b, .28f));
             Circle(px, py, 7, Color.Lerp(pc, Color.white, .65f));
+        }
+        foreach (var f in canonFloaters)
+        {
+            float rise = Mathf.Clamp01(1f - f.Life / f.MaxLife);
+            float fx = boardCx + (float)(f.Col - f.Row) * cellW * 0.5f;
+            float fy = topY + (float)(f.Row + f.Col + 1) * cellH * 0.5f - 30f - rise * 24f;
+            var style = Center(Bold(Sized(GglfUi.Small, 14)),
+                new Color(.96f, .46f, .35f, Mathf.Clamp01(f.Life / .3f)));
+            GUI.Label(new Rect(fx - 40f, fy, 80f, 22f),
+                "-" + Mathf.Max(1, Mathf.RoundToInt((float)f.Amount)).ToString(), style);
         }
     }
 

@@ -141,6 +141,10 @@ still drives unconverted protocols; the Web-rule engine lives in
    `laneY(row,colF)` formula (removed the old half-cell upward offset), and
    live `CanonicalProjectile` positions are rendered as faction-tinted glowing
    dots from RowF/Col. This makes projectile flights align with target tokens.
+- **Damage floaters**: per-frame HP tracing now spawns short-lived rising
+   `-N` floaters above damaged enemy and unit tokens (aggregates per frame,
+   cap 140, fade after .75s; traces reset on new game/load). No simulation
+   state is changed by this HUD-only feature.
 - **Move orders**: selecting a mobile human unit (MoveSpeed >0) then clicking an
    empty lawn cell issues `OrderUnitMove` — checks phase, friendly occupancy,
    corpses, rot and movement lock; computes duration `max(0.12, distance/speed)`

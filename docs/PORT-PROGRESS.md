@@ -59,12 +59,18 @@ still drives unconverted protocols; the Web-rule engine lives in
    board, tabbed 4-faction card library, diamond board, live resources,
    warehouse/mod buttons, corpse excision, inspector, pause/help/end and
    hotkeys.
-- Unity EditMode suite: 43 tests, all green (legacy + canonical).
+- **Bench / recall / redeploy**: 5-slot newest-first bench; recalling frees
+   footprint, clears vines/pending volleys/enemy eat/execute targets and keeps
+   HP, mods and stability; redeploy has no card cost or cooldown, preserves
+   state, and replays arrival effects (roots/vines/wall rot block); overflow
+   discards the oldest bench unit. Canonical rail shows bench slots, a 回收
+   toggle, click-to-bench, then click-target-to-redeploy.
+- Unity EditMode suite: 45 tests, all green (legacy + canonical).
 
 ## Not yet in canonical engine
 
 - Mod Forger corpse/sample forging.
-- Bench and free redeploy; full enemy control/stun/spatial drift handling.
+- Free walking/move orders between cells and full enemy spatial drift.
 - Arkfall exact riders: +6 kill energy and pinned-target +35% faction bonus,
    shield trooper damage transfer at E>=1, progressive radiation rings at
    0.25s cadence and accelerated rot cleanse, shield source caps, exact

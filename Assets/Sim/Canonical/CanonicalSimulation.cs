@@ -202,6 +202,8 @@ namespace GeneGearSim.Canonical
         public readonly List<PendingShot> PendingShots = new List<PendingShot>();
         public readonly List<AcidCell> AcidCells = new List<AcidCell>();
         public readonly List<Corpse> Corpses = new List<Corpse>();
+        public readonly List<CanonicalUnit> Bench = new List<CanonicalUnit>();
+        public int BenchCap = 5;
         public readonly List<GravityLensField> GravityLensFields = new List<GravityLensField>();
         public readonly List<ObserverActivationField> ObserverActivationFields = new List<ObserverActivationField>();
         private double obsBeamClock = 0.25;
@@ -1808,6 +1810,104 @@ namespace GeneGearSim.Canonical
                 return true;
             }
             return false;
+        }
+
+        public bool RecallUnitAt(int row, int col)
+        {
+            var unit = UnitAtCell(row, col);
+            return unit != null && BenchUnit(unit.Id);
+        }
+
+        public bool BenchUnit(int unitId)
+        {
+            if (Phase != SimPhase.Prep && Phase != SimPhase.Wave)
+            { LastError = "当前阶段不能调整备战席"; return false; }
+            int index = -1;
+            for (int i = 0; i < Units.Count; i++)
+                if (Units[i].Alive && Units[i].Id == unitId) { index = i; break; }
+            if (index < 0) { LastError = "这个单位不在战场上"; return false; }
+            var unit = Units[index];
+            Units.RemoveAt(index);
+            PendingShots.RemoveAll(p => p.Unit == unit);
+            foreach (var e in Enemies)
+            {
+                if (e.EatTarget == unit) { e.EatTarget = null; e.EatLeft = -1; }
+                if (e.ExecuteTarget == unit) { e.ExecuteTarget = null; e.ExecuteLock = 0; }
+            }
+            for (int r = 0; r < Rows; r++)
+                for (int c = 0; c < Cols; c++)
+                    if (Cells[r, c].VineOwner == unit.Id.ToString()) Cells[r, c].VineOwner = null;
+            unit.VineSpring = 0;
+            unit.PhaseTimer = 0;
+            unit.HighDecayTimer = 0;
+            unit.EmpActivationTimer = 0;
+            Bench.Insert(0, unit);
+            while (Bench.Count > BenchCap)
+            {
+                var removed = Bench[Bench.Count - 1];
+                Bench.RemoveAt(Bench.Count - 1);
+                removed.Hp = 0;
+            }
+            RefreshPlantSynergy();
+            LastError = "";
+            return true;
+        }
+
+        public bool TryDeployBench(int unitId, int row, int col)
+        {
+            if (Phase != SimPhase.Prep && Phase != SimPhase.Wave)
+            { LastError = "当前阶段不能重新部署"; return false; }
+            int index = -1;
+            for (int i = 0; i < Bench.Count; i++) if (Bench[i].Id == unitId) { index = i; break; }
+            if (index < 0) { LastError = "先选择一个备战席单位"; return false; }
+            var unit = Bench[index];
+            var def = unit.Def;
+            int size = Math.Max(1, unit.Size);
+            if (!InBounds(row, col, Rows, Cols)) { LastError = "目标不在草坪上"; return false; }
+            var cells = new List<int[]>();
+            foreach (var cell in Footprint(row, col, size))
+            {
+                if (!InBounds(cell[0], cell[1], Rows, Cols))
+                { LastError = "完整菱形占地超出草坪边界"; return false; }
+                cells.Add(cell);
+            }
+            if (FactionHas("plant") && def.Faction == "plant")
+                foreach (var cell in cells)
+                    if (Cells[cell[0], cell[1]].Terrain != WebTerrain.Root)
+                    { LastError = "共生单位只能种在根系格上，先让根系延伸过来"; return false; }
+            bool allowPrion = FactionHas("human") && def.CorruptDeployE > 0
+                && ELevel >= (int)def.CorruptDeployE;
+            foreach (var cell in cells)
+            {
+                if (Cells[cell[0], cell[1]].Prion && !allowPrion)
+                { LastError = "腐化格无法部署，先净化"; return false; }
+                if (UnitAtCell(cell[0], cell[1]) != null)
+                { LastError = size > 1 ? "完整菱形占地内有单位" : "该格已有单位"; return false; }
+                if (def.Category == "build")
+                    foreach (var e in Enemies)
+                        if (e.Alive && e.Row == cell[0] && Math.Abs(e.ColF - cell[1]) < 0.8)
+                        { LastError = "敌人正在该格上，建筑无法放置"; return false; }
+            }
+            Bench.RemoveAt(index);
+            unit.Row = row; unit.Col = col;
+            unit.Cooldown = Math.Max(unit.Cooldown, 0.2);
+            unit.EnergyActive = !(EnergyBrownout && (def.EnergyPerSecond < 0 || def.Ability == "obs_curvature"));
+            unit.LastDamagedAt = Time;
+            Units.Add(unit);
+            RefreshPlantSynergy();
+            if (def.RootRadius > 0) GrowRoots(row, col, def.RootRadius);
+            if (def.Ability == "ark_wall")
+            {
+                ClearPrion(row, col);
+                Cells[row, col].PrionBlockUntil = Time + 1000000;
+            }
+            if (def.Ability == "sym_rooter" || def.Ability == "sym_weaver")
+            {
+                PaintPlantVines(unit);
+                unit.VineCooldown = 1.0;
+            }
+            LastError = "";
+            return true;
         }
 
         private void UpdateEnemies(double step)

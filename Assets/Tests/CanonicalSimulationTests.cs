@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using GeneGearSim;
 using GeneGearSim.Canonical;
@@ -724,5 +725,47 @@ public sealed class CanonicalSimulationTests
         Assert.AreEqual(9, s.Rows);
         Assert.AreEqual(12, s.ClearedWave);
         Assert.AreEqual(System.Math.Pow(1.05, 11), s.WaveHpMul, 1e-9);
+    }
+
+    [Test]
+    public void BenchRecallAndRedeployKeepHealthModsAndStability()
+    {
+        var s = RootedPlantBoard();
+        Assert.IsTrue(s.TryDeploy("sym_amp", 3, 3));
+        Assert.IsTrue(s.TryDeploy("sprout", 3, 4));
+        var u = s.UnitAtCell(3, 4);
+        Assert.IsTrue(s.AddModPart("nerve"));
+        Assert.IsTrue(s.TryEquip("nerve", 3, 4));
+        u.Hp = 100;
+        Assert.IsTrue(s.BenchUnit(u.Id));
+        Assert.AreEqual(0, s.Units.Count(x => x.Id == u.Id));
+        Assert.AreEqual(1, s.Bench.Count);
+        Assert.AreEqual(100.0, s.Bench[0].Hp, 1e-9);
+        Assert.AreEqual("nerve", s.Bench[0].ModG);
+        Assert.AreEqual(65.0, s.Bench[0].Stability, 1e-9);
+        Assert.IsTrue(s.TryDeployBench(u.Id, 3, 4));
+        var placed = s.UnitAtCell(3, 4);
+        Assert.AreEqual(u.Id, placed.Id);
+        Assert.AreEqual(100.0, placed.Hp, 1e-9);
+        Assert.AreEqual("nerve", placed.ModG);
+        Assert.AreEqual(65.0, placed.Stability, 1e-9);
+        Assert.AreEqual(0, s.Bench.Count);
+    }
+
+    [Test]
+    public void BenchCapsAtFiveAndDiscardsOldest()
+    {
+        var s = RootedPlantBoard();
+        Assert.IsTrue(s.TryDeploy("sym_amp", 5, 5));
+        var ids = new List<int>();
+        for (int i = 0; i < 6; i++)
+        {
+            s.Slot("sprout").Cooldown = 0;
+            Assert.IsTrue(s.TryDeploy("sprout", 2 + i / 3, 2 + i % 3));
+            ids.Add(s.UnitAtCell(2 + i / 3, 2 + i % 3).Id);
+        }
+        foreach (var id in ids) Assert.IsTrue(s.BenchUnit(id));
+        Assert.AreEqual(5, s.Bench.Count);
+        Assert.IsFalse(s.Bench.Exists(b => b.Id == ids[0]));
     }
 }

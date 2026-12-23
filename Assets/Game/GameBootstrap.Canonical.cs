@@ -15,6 +15,8 @@ public sealed partial class GameBootstrap
     private bool canonCardArmed = true;
     private CanonicalUnit canonInspected;
     private int canonLibraryTab;
+    private bool canonRecallMode;
+    private int canonBenchUnitId = -1;
     private static Texture2D canonDiamond;
 
     private static bool CanonPlaying(SimPhase p)
@@ -31,6 +33,8 @@ public sealed partial class GameBootstrap
             : startMode == ProtocolMode.Mixed ? "chaos" : "plant",
             (uint)(12345 + Environment.TickCount % 100000));
         canonLibraryTab = 0;
+        canonRecallMode = false;
+        canonBenchUnitId = -1;
         canonCardArmed = true;
         canonSelectedCard = canon.Cards.Count > 0 ? canon.Cards[0].DefId : "sym_amp";
         canonPendingMod = null;
@@ -82,6 +86,7 @@ public sealed partial class GameBootstrap
             {
                 canonSelectedCard = canon.Cards[slot].DefId;
                 canonCardArmed = true; canonPendingMod = null;
+                canonRecallMode = false; canonBenchUnitId = -1;
                 e.Use();
             }
             return;
@@ -89,6 +94,7 @@ public sealed partial class GameBootstrap
         if (e.type == EventType.MouseDown && e.button == 1 && !paused && !showHelp && CanonPlaying(canon.Phase))
         {
             canonCardArmed = false; canonPendingMod = null;
+            canonRecallMode = false; canonBenchUnitId = -1;
             e.Use();
         }
     }
@@ -124,7 +130,8 @@ public sealed partial class GameBootstrap
         Resource(new Rect(330, 8, 170, 48), "能量 ENERGY", canon.Energy.ToString("0"), rate, GglfUi.Plant);
         Resource(new Rect(512, 8, 170, 48), "核心 CORE", canon.Core.ToString("0"), "/" + canon.CoreMax.ToString("0"), GglfUi.Chaos);
         Resource(new Rect(694, 8, 170, 48), "灰腐 GREY ROT", canon.PrionTotal.ToString(), "格", GglfUi.Danger);
-        GUI.Label(new Rect(880, 10, 250, 20), "零件 " + canon.Warehouse.Count + "/" + canon.WarehouseCap + "    备战席 0/5", GglfUi.Label);
+        GUI.Label(new Rect(880, 10, 250, 20), "零件 " + canon.Warehouse.Count + "/" + canon.WarehouseCap
+            + "    备战席 " + canon.Bench.Count + "/" + canon.BenchCap, GglfUi.Label);
         string phase = canon.Phase == SimPhase.Prep ? "布防" : canon.Phase == SimPhase.Wave ? "交战" : "结算";
         GUI.Label(new Rect(W - 330, 10, 140, 22),
             phase + "  " + canon.ActiveWaveId.ToString("00") + " / " + (canon.Endless ? "∞" : canon.TotalWaves.ToString("00")), Bold(GglfUi.Label));
@@ -251,6 +258,32 @@ public sealed partial class GameBootstrap
     private void HandleCanonicalCellClick(int row, int col)
     {
         if (paused || showHelp || !CanonPlaying(canon.Phase)) return;
+        if (canonRecallMode)
+        {
+            var unit = canon.UnitAtCell(row, col);
+            if (unit == null) { feed.Add("请选择场上的单位回收。"); return; }
+            if (canon.BenchUnit(unit.Id))
+            {
+                feed.Add(unit.Def.Name + " 进入备战席。点击目标格可重新部署。");
+                canonBenchUnitId = unit.Id;
+                canonInspected = null;
+                canonRecallMode = false;
+            }
+            else feed.Add(canon.LastError);
+            return;
+        }
+        if (canonBenchUnitId >= 0)
+        {
+            if (canon.TryDeployBench(canonBenchUnitId, row, col))
+            {
+                var benched = canon.UnitAtCell(row, col);
+                feed.Add("重新部署 " + (benched != null ? benched.Def.Name : "单位") + " @ " + (row + 1) + "," + (col + 1));
+                canonBenchUnitId = -1;
+                canonInspected = benched;
+            }
+            else feed.Add(canon.LastError);
+            return;
+        }
         if (!string.IsNullOrEmpty(canonPendingMod))
         {
             bool ok = canon.TryEquip(canonPendingMod, row, col);
@@ -301,6 +334,7 @@ public sealed partial class GameBootstrap
                 {
                     canonLibraryTab = i;
                     canonCardArmed = false; canonPendingMod = null;
+                    canonRecallMode = false; canonBenchUnitId = -1;
                 }
             }
             y += 30f;
@@ -320,6 +354,7 @@ public sealed partial class GameBootstrap
             if (GUI.Button(rect, "", GUIStyle.none))
             {
                 canonSelectedCard = def.Id; canonCardArmed = true; canonPendingMod = null;
+                canonRecallMode = false; canonBenchUnitId = -1;
             }
             y += 35f;
         }
@@ -339,6 +374,7 @@ public sealed partial class GameBootstrap
             if (count > 0 && GUI.Button(rect, "", GUIStyle.none))
             {
                 canonPendingMod = pair.Key; canonCardArmed = false;
+                canonRecallMode = false; canonBenchUnitId = -1;
                 feed.Add("选择改造 " + pair.Value.Name + "，点击单位安装。");
             }
             index++;
@@ -346,6 +382,42 @@ public sealed partial class GameBootstrap
         y += 100f;
         GUI.Label(new Rect(rx + 12, y, rw - 24, 58),
             FactionNames[(int)mode] + " · Canonical 规则\n右键取消预选 · Space 暂停 · F 切速\nEnter 提前开战 · 1–6 选卡", GglfUi.Small);
+
+        float benchY = H - 214f;
+        GUI.Label(new Rect(rx + 12, benchY, rw - 90, 20),
+            "备战席  BENCH · " + canon.Bench.Count + "/" + canon.BenchCap, Bold(GglfUi.Label));
+        var recall = new Rect(rx + rw - 68, benchY - 1, 60, 23);
+        GglfUi.Box(recall, canonRecallMode ? GglfUi.Panel2 : GglfUi.Panel,
+            canonRecallMode ? GglfUi.Chaos : GglfUi.Line);
+        if (GUI.Button(recall, "回收", GglfUi.Ghost))
+        {
+            canonRecallMode = !canonRecallMode;
+            canonCardArmed = false; canonPendingMod = null; canonBenchUnitId = -1;
+            if (canonRecallMode) feed.Add("选择场上单位回收到备战席。右键取消。");
+        }
+        for (int i = 0; i < canon.BenchCap; i++)
+        {
+            var slotRect = new Rect(rx + 8, benchY + 26 + i * 26, rw - 16, 23);
+            if (i < canon.Bench.Count)
+            {
+                var b = canon.Bench[i];
+                bool sel = canonBenchUnitId == b.Id;
+                GglfUi.Box(slotRect, sel ? GglfUi.Panel2 : GglfUi.Panel,
+                    sel ? GglfUi.Human : GglfUi.Line);
+                string mods = (!string.IsNullOrEmpty(b.ModG) ? " G" : "") + (!string.IsNullOrEmpty(b.ModM) ? " M" : "");
+                GUI.Label(new Rect(slotRect.x + 7, slotRect.y + 2, slotRect.width - 10, 20),
+                    b.Def.Name + "  " + b.Hp.ToString("0") + mods, GglfUi.Small);
+                if (GUI.Button(slotRect, "", GUIStyle.none))
+                {
+                    canonBenchUnitId = b.Id; canonCardArmed = false; canonPendingMod = null; canonRecallMode = false;
+                }
+            }
+            else
+            {
+                GglfUi.Box(slotRect, new Color(.06f, .08f, .09f, .9f), GglfUi.Line);
+                GUI.Label(slotRect, "—", Center(GglfUi.Small, GglfUi.Dim));
+            }
+        }
     }
 
     private void DrawCanonicalFeed(float W, float H)

@@ -318,6 +318,10 @@ still drives unconverted protocols; the Web-rule engine lives in
    (infinite energy / singularity device / curvature collector) are alive at
    once, each bleeds 100 HP/s (bypassing shields); when only one type remains
    the drain stops. Added a durability-drain regression test.
+- **Instability HUD warning**: while two or more mixed-tech megastructure
+   types are alive, the wave banner area now shows a red
+   「混合科技失稳 · 冲突巨构每秒损失 100 耐久」 warning, so the drain is
+   visible before watching HP bars.
 - Unity EditMode suite: 86 tests, all green (legacy + canonical).
 - **Mote/HUD player build check**: rebuilt and ran the current native player at
    1920×1080 after the mote, expansion-shift and drift changes. Build reported

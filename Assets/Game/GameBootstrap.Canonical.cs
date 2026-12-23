@@ -244,6 +244,17 @@ public sealed partial class GameBootstrap
             GUI.Label(new Rect(cx - 360, 156, 720, 24),
                 "第 " + canon.ActiveWaveId + " 波 · 场上敌人 " + canon.Enemies.Count, Bold(GglfUi.Label));
         }
+        bool techA = false, techB = false, techC = false;
+        foreach (var tech in canon.Units)
+        {
+            if (!tech.Alive) continue;
+            if (tech.Ability == "chaos_infinite_energy") techA = true;
+            else if (tech.Ability == "chaos_singularity_device") techB = true;
+            else if (tech.Ability == "chaos_curvature_collector") techC = true;
+        }
+        if ((techA ? 1 : 0) + (techB ? 1 : 0) + (techC ? 1 : 0) > 1)
+            GUI.Label(new Rect(cx - 360, 185, 720, 20),
+                "混合科技失稳 · 冲突巨构每秒损失 100 耐久", Center(GglfUi.Small, GglfUi.Danger));
     }
 
     private Texture2D CanonDiamond()

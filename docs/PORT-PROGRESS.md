@@ -210,7 +210,8 @@ still drives unconverted protocols; the Web-rule engine lives in
    at a random row/colF; clicking the rendered glowing ✦ banks it. Plant/Chaos
    ×1.35 (rounded), adds to Energy and `StatEnergyCollected`, and the Web score
    now includes `energyCollected ×0.35`. Motes, timer, RNG state and stat are
-   saved/restored. Hover-to-auto-collect from the Web is not ported yet.
+   saved/restored. Painting the pointer across a mote also banks it on the next
+   Repaint frame, matching Web's hover-to-auto-collect quality-of-life path.
 - Unity EditMode suite: 68 tests, all green (legacy + canonical).
 - **Radiance trooper waves**: `ark_rad` now selects the nearest enemy in its
    circular range and spawns a wave anchored at cast time: starts radius 0.5,

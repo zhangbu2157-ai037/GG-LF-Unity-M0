@@ -481,12 +481,21 @@ public sealed partial class GameBootstrap
             var m = canon.Motes[i];
             float mx = boardCx + (float)(m.ColF - m.Row) * cellW * 0.5f;
             float my = topY + (float)(m.Row + m.ColF + 1) * cellH * 0.5f;
+            var moteHover = new Rect(mx - 20f, my - 20f, 40f, 40f);
+            if (Event.current.type == EventType.Repaint && !paused && !showHelp
+                && CanonPlaying(canon.Phase) && moteHover.Contains(Event.current.mousePosition))
+            {
+                double hoverGain = (canon.FactionId == "plant" || canon.FactionId == "chaos")
+                    ? Math.Round(m.Value * 1.35) : m.Value;
+                if (canon.CollectMote(m.Id)) feed.Add("能量孢 +" + hoverGain.ToString("0") + " 能量");
+                continue;
+            }
             float pulse = .5f + .5f * (float)Math.Sin(canon.Time * 4.5 + m.Phase);
             Circle(mx, my, 20f + pulse * 4f, new Color(.57f, .93f, .50f, .12f + pulse * .08f));
             Circle(mx, my, 11f + pulse, new Color(.66f, .96f, .55f, .95f));
             GUI.Label(new Rect(mx - 14f, my - 14f, 28f, 24f), "✦",
                 Center(Sized(GglfUi.Label, 16), new Color(.04f, .20f, .08f, 1f)));
-            if (GUI.Button(new Rect(mx - 20f, my - 20f, 40f, 40f), "", GUIStyle.none))
+            if (GUI.Button(moteHover, "", GUIStyle.none))
             {
                 double gain = (canon.FactionId == "plant" || canon.FactionId == "chaos")
                     ? Math.Round(m.Value * 1.35) : m.Value;

@@ -71,9 +71,9 @@ with "Web parity".
 6. **Validation**: no successful automated real-combat clear through wave 10
    yet (the simple bot loses at wave 8 on both Web and native), and no
    verified human/release playthrough against the Web reference.
-7. **Score parity**: energyCollected is now tracked via clickable energy motes
-   and included at ×0.35; remaining omitted terms (weakened, etc.) mean this is
-   still not a complete `scoreGame` port.
+7. **Score parity**: energyCollected is now tracked via clickable/hover-collected
+   energy motes and included at ×0.35; remaining omitted terms (weakened, etc.)
+   mean this is still not a complete `scoreGame` port.
 
 ## Recommended next order
 

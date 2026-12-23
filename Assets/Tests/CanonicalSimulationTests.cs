@@ -1488,4 +1488,19 @@ public sealed class CanonicalSimulationTests
         Assert.AreEqual(0.0, silencer.MarkTimer, 1e-9);
         Assert.AreEqual(0.0, silencer.MarkAmount, 1e-9);
     }
+
+    [Test]
+    public void BenchingAMovingUnitClearsStaleMoveOrder()
+    {
+        var s = HumanBoard();
+        Assert.IsTrue(s.TryDeploy("ark_oil", 2, 2));
+        Assert.IsTrue(s.TryDeploy("ark_infantry", 3, 0));
+        var u = s.UnitAtCell(3, 0);
+        Assert.IsTrue(s.OrderUnitMove(u.Id, 3, 2));
+        Assert.Greater(u.MoveDuration, 0.0);
+        Assert.IsTrue(s.BenchUnit(u.Id));
+        Assert.AreEqual(0.0, u.MoveDuration, 1e-9);
+        Assert.IsTrue(s.TryDeployBench(u.Id, 3, 2));
+        Assert.AreEqual(0.0, u.MoveDuration, 1e-9);
+    }
 }

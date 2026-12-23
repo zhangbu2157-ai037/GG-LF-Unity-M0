@@ -2455,6 +2455,7 @@ namespace GeneGearSim.Canonical
             unit.PhaseTimer = 0;
             unit.HighDecayTimer = 0;
             unit.EmpActivationTimer = 0;
+            unit.MoveDuration = 0;
             Bench.Insert(0, unit);
             while (Bench.Count > BenchCap)
             {

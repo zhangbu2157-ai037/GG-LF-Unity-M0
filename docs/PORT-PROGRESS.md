@@ -258,7 +258,10 @@ still drives unconverted protocols; the Web-rule engine lives in
    Arkfall regulars/elites get `UpgradeSuppressTimer=2.5` and their shared E is
    reduced by 1 until the aura clears. Silencer's `MarkImmune` now prevents
    ranger marks and mark-amount/mark-faction damage bonuses. Added 2 tests.
-- Unity EditMode suite: 79 tests, all green (legacy + canonical).
+- **Bench clears movement**: benching a mobile unit now zeroes its MoveDuration
+   (the pending visual slide is discarded), matching Web's stop-move on bench;
+   redeploying it no longer replays the stale origin. Added a regression test.
+- Unity EditMode suite: 80 tests, all green (legacy + canonical).
 - **Mote/HUD player build check**: rebuilt and ran the current native player at
    1920×1080 after the mote, expansion-shift and drift changes. Build reported
    0 errors; the captured game frame showed the glowing ✦ energy mote on the

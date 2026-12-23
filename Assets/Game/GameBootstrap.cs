@@ -118,27 +118,43 @@ public sealed class GameBootstrap : MonoBehaviour
         if (GUI.Button(new Rect(610, modsY, 140, 28), (recallMode ? "▶" : "") + "回收重部署"))
         { recallMode = true; selectedMod = -1; }
 
-        // 棋盘与背景图石砖平台对齐：平台在背景图中的归一化范围 x[0.146,0.854] y[0.260,0.825]
-        float ox = Screen.width * 0.146f, oy = Screen.height * 0.260f;
-        float cellW = Screen.width * 0.708f / Simulation.Cols;
-        float cellH = Screen.height * 0.565f / Simulation.Rows;
-        float cell = cellW;
+        // 投影渲染：背景图不动，棋盘按原图石砖平台的透视梯形投影。
+        // 平台四角（归一化）：TL(.303,.299) TR(.708,.299) BR(.874,.820) BL(.103,.820)
+        // 行边界按透视非线性分布，列在每行内线性插值。
+        float[] rowEdge = { 0.299f, 0.365f, 0.435f, 0.515f, 0.615f, 0.820f };
+        System.Func<float, float, Vector2> Proj = (u, v) =>
+        {
+            float topX = Mathf.Lerp(0.303f, 0.708f, u);
+            float botX = Mathf.Lerp(0.103f, 0.874f, u);
+            float x = Mathf.Lerp(topX, botX, v) * Screen.width;
+            float y = Mathf.Lerp(0.299f, 0.820f, v) * Screen.height;
+            return new Vector2(x, y);
+        };
+        System.Func<int, int, Vector2> CellCenter = (c, r) =>
+        {
+            float v = (rowEdge[r] + rowEdge[r + 1]) * 0.5f;
+            float vv = (v - 0.299f) / (0.820f - 0.299f);
+            return Proj((c + 0.5f) / Simulation.Cols, vv);
+        };
         for (int r = 0; r < Simulation.Rows; r++)
             for (int c = 0; c < Simulation.Cols; c++)
             {
-                var rect = new Rect(ox + c * cellW, oy + r * cellH, cellW - 2, cellH - 2);
+                var center = CellCenter(c, r);
+                float scale = 0.55f + 0.45f * r / (Simulation.Rows - 1); // 近大远小
+                float w = Screen.width * 0.085f * scale, h = Screen.height * 0.085f * scale;
+                var rect = new Rect(center.x - w / 2, center.y - h / 2, w, h);
                 var u = sim.UnitAt(c, r);
                 string label = sim.Grey[c, r] ? "灰腐\n" : "";
                 if (u != null)
                 {
                     var icon = Icon(ArtMap.IconPath(u.Card));
-                    if (icon != null) GUI.DrawTexture(new Rect(rect.x + 18, rect.y + 2, 32, 32), icon);
+                    if (icon != null) GUI.DrawTexture(new Rect(rect.x + w / 2 - 16, rect.y + 2, 32, 32), icon);
                     label += Short[u.Card] + (u.Phased ? "·虚化" : "") + "\n" + u.Hp.ToString("0")
                         + (u.Shield > 1 ? "+" + u.Shield.ToString("0") : "")
                         + (u.ModG != null ? "\nG" : "") + (u.ModM != null ? " M" : "");
                 }
                 var prevColor = GUI.color;
-                GUI.color = new Color(1f, 1f, 1f, u != null ? 0.75f : 0.35f);
+                GUI.color = new Color(1f, 1f, 1f, u != null ? 0.75f : 0.25f);
                 bool clicked = GUI.Button(rect, label);
                 GUI.color = prevColor;
                 if (clicked)
@@ -150,7 +166,10 @@ public sealed class GameBootstrap : MonoBehaviour
             }
         foreach (var e in sim.Enemies)
         {
-            float x = ox + (float)e.X * cellW, y = oy + e.Row * cellH;
+            var ec = CellCenter(Mathf.Clamp((int)e.X, 0, Simulation.Cols - 1), e.Row);
+            float frac = (float)e.X - Mathf.Floor((float)e.X);
+            var ec2 = CellCenter(Mathf.Clamp((int)e.X + 1, 0, Simulation.Cols - 1), e.Row);
+            float x = Mathf.Lerp(ec.x, ec2.x, frac) - 18, y = ec.y - 20;
             var icon = Icon(ArtMap.IconPath(e.Kind));
             if (icon != null) GUI.DrawTexture(new Rect(x, y, 36, 36), icon);
             GUI.Box(new Rect(x, y + 8, 54, 40),
@@ -160,7 +179,7 @@ public sealed class GameBootstrap : MonoBehaviour
         }
         if (sim.Phase != Phase.Playing)
         {
-            float sy = oy + Simulation.Rows * cellH + 10;
+            float sy = Screen.height * 0.84f;
             GUI.Label(new Rect(10, sy, 500, 30),
                 sim.Phase == Phase.Won ? "通关！已解锁下一关（存档已写入）" : "核心失守");
             GUI.TextArea(new Rect(10, sy + 32, 640, 220), Review.Generate(sim));

@@ -76,10 +76,10 @@ public static class UnitModelBuilder
             Part(g, PrimitiveType.Cylinder, "Barrel", new Vector3(0.42f, 0.8f * squash, 0),
                  new Vector3(0.09f, state == 1 ? 0.7f : 0.5f, 0.09f), Color.gray, 90f);
         else if (spec.Kind == 2)
-            Part(g, PrimitiveType.Torus, "ObserverRing", new Vector3(0, 1.5f * squash, 0),
+            Part(g, PrimitiveType.Sphere, "ObserverRing", new Vector3(0, 1.5f * squash, 0),
                  Vector3.one * (state == 1 ? 0.85f : 0.65f), spec.Accent, state == 2 ? 35f : 0f);
         else
-            Part(g, PrimitiveType.Cone, "Spike", new Vector3(0.3f, 0.7f * squash, 0),
+            Part(g, PrimitiveType.Cylinder, "Spike", new Vector3(0.3f, 0.7f * squash, 0),
                  new Vector3(0.3f, state == 1 ? 0.8f : 0.55f, 0.3f), spec.Accent, -70f);
         // 底座
         Part(g, PrimitiveType.Cylinder, "Base", new Vector3(0, 0.05f, 0),

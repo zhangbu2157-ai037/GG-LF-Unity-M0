@@ -1631,4 +1631,25 @@ public sealed class CanonicalSimulationTests
         s.Update(0.05);
         Assert.GreaterOrEqual(s.Units[0].Hp, hp);
     }
+
+    [Test]
+    public void ShieldmanGrantsShieldToAllyButNotSelf()
+    {
+        var s = HumanBoard();
+        Assert.IsTrue(s.TryDeploy("ark_oil", 2, 2));
+        Assert.IsTrue(s.TryDeploy("ark_accel", 4, 3));
+        Assert.IsTrue(s.TryDeploy("ark_amp", 5, 1));
+        Assert.IsTrue(s.TryDeploy("ark_guard", 3, 2));
+        Assert.IsTrue(s.TryDeploy("ark_infantry", 1, 0));
+        Assert.IsTrue(s.TryDeploy("ark_shieldman", 1, 1));
+        var ally = s.UnitAtCell(1, 0);
+        var shieldman = s.UnitAtCell(1, 1);
+        shieldman.ShieldHp = 500;
+        shieldman.LastShieldDamageAt = s.Time;
+        shieldman.Cooldown = 0;
+        double allyBefore = ally.ShieldHp;
+        s.Update(0.05);
+        Assert.AreEqual(500.0, shieldman.ShieldHp, 1e-9);
+        Assert.Greater(ally.ShieldHp, allyBefore);
+    }
 }

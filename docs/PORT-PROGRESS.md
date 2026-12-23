@@ -326,7 +326,9 @@ still drives unconverted protocols; the Web-rule engine lives in
    shieldman itself (matching Web `updateShieldman`'s `ally !== unit` filter);
    nearby allies still receive the grant. Full per-source shield caps remain
    an open parity item.
-- Unity EditMode suite: 86 tests, all green (legacy + canonical).
+- **Shieldman regression test**: an E1 shield trooper pulse now proves it adds
+   to a nearby ally's shield while leaving its own damaged shield unchanged.
+- Unity EditMode suite: 87 tests, all green (legacy + canonical).
 - **Mote/HUD player build check**: rebuilt and ran the current native player at
    1920×1080 after the mote, expansion-shift and drift changes. Build reported
    0 errors; the captured game frame showed the glowing ✦ energy mote on the

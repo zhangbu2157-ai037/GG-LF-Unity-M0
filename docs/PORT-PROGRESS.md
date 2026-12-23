@@ -278,6 +278,11 @@ still drives unconverted protocols; the Web-rule engine lives in
    fields (5×5) and EMP shock-field cells now tint their diamonds (violet,
    amber and blue-violet respectively) so the player can see active area
    effects instead of only their numeric consequences.
+- **Field-overlay player check**: rebuilt the native player (0 errors, exited
+   0) and captured a 1920×1080 frame with injected gravity-lens, activation
+   and shock fields. The three overlapping violet/amber/blue-violet tints were
+   visible over the diamond board without breaking tokens, card rail, HUD or
+   the hostile-signals panel.
 - Unity EditMode suite: 82 tests, all green (legacy + canonical).
 - **Mote/HUD player build check**: rebuilt and ran the current native player at
    1920×1080 after the mote, expansion-shift and drift changes. Build reported

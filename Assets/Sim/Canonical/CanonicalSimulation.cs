@@ -43,6 +43,7 @@ namespace GeneGearSim.Canonical
         public double VineCooldown;
         public double AbilityTimer;
         public double BonusCooldown;
+        public double SuppressTimer;
         public bool EnergyActive = true;
         public double CurveDrain;
         public int SynergyLevel;
@@ -65,6 +66,10 @@ namespace GeneGearSim.Canonical
         public double EatLeft = -1;
         public CanonicalUnit EatTarget;
         public readonly List<string> Inherited = new List<string>();
+        public double RotTimer, PsychicTimer, ExecuteTimer, ExecuteLock;
+        public double JamTimer, ForgeTimer;
+        public CanonicalUnit ExecuteTarget;
+        public bool ForgedBirth;
         public bool Alive { get { return Hp > 0 && !Leaked; } }
     }
 
@@ -86,6 +91,13 @@ namespace GeneGearSim.Canonical
         public CanonicalEnemy Target;
         public double Delay;
         public double Damage;
+    }
+
+    public sealed class AcidCell
+    {
+        public int Row, Col;
+        public double ExpiresAt;
+        public double Dps;
     }
 
     public sealed class SpawnEntry
@@ -141,6 +153,7 @@ namespace GeneGearSim.Canonical
         public readonly List<CanonicalEnemy> Enemies = new List<CanonicalEnemy>();
         public readonly List<CanonicalProjectile> Projectiles = new List<CanonicalProjectile>();
         public readonly List<PendingShot> PendingShots = new List<PendingShot>();
+        public readonly List<AcidCell> AcidCells = new List<AcidCell>();
         public readonly List<string> Warehouse = new List<string>();
         public int WarehouseCap = 30;
         public int SolarChain;
@@ -869,7 +882,10 @@ namespace GeneGearSim.Canonical
                 Hp = hp >= 0 ? hp : JsRound(def.Hp * WaveHpMul),
                 MaxHp = hp >= 0 ? hp : JsRound(def.Hp * WaveHpMul),
                 Speed = def.Speed, Damage = def.Dmg * WaveDmgMul, Interval = def.Interval,
-                AttackCooldown = 0, CoreDmg = def.CoreDmg
+                AttackCooldown = 0, CoreDmg = def.CoreDmg,
+                RotTimer = def.RotInterval, PsychicTimer = def.PsychicInterval,
+                ExecuteTimer = def.ExecuteInterval, JamTimer = def.JamInterval,
+                ForgeTimer = def.ForgeInterval
             };
             Enemies.Add(e);
             return e;
@@ -902,6 +918,7 @@ namespace GeneGearSim.Canonical
             UpdateUnits(step);
             UpdatePendingShots(step);
             UpdateEnemies(step);
+            UpdateAcidCells(step);
             UpdateProjectiles(step);
             ProcessDeaths();
             if (Core <= 0) { Core = 0; Phase = SimPhase.Lost; return; }
@@ -923,6 +940,7 @@ namespace GeneGearSim.Canonical
                 var u = Units[i];
                 if (!u.Alive) continue;
                 u.BonusCooldown = Math.Max(0, u.BonusCooldown - step);
+                u.SuppressTimer = Math.Max(0, u.SuppressTimer - step);
                 var cell = Cells[u.Row, u.Col];
                 if (u.Def.Faction == "plant" && !cell.Prion)
                     u.Hp = Math.Min(u.MaxHp, u.Hp + 3 * step);
@@ -958,13 +976,13 @@ namespace GeneGearSim.Canonical
                         u.BonusCooldown = u.Def.InheritedBonusCooldown > 0 ? u.Def.InheritedBonusCooldown : 4;
                     }
                     FireProjectile(u, best, dmg);
-                    u.Cooldown = u.Interval;
+                    u.Cooldown = AttackDelay(u);
                 }
                 else if (u.Ability == "sym_multi")
                 {
                     u.Cooldown -= step;
                     if (u.Cooldown > 0) continue;
-                    if (QueueMultiVolley(u, cell)) u.Cooldown = u.Interval;
+                    if (QueueMultiVolley(u, cell)) u.Cooldown = AttackDelay(u);
                 }
                 else if (u.Ability == "sym_trap")
                 {
@@ -995,9 +1013,14 @@ namespace GeneGearSim.Canonical
                     best.Hp -= dmg;
                     if (u.SynergyLevel >= 8 && best.Hp <= 0)
                         u.Hp = Math.Min(u.MaxHp, u.Hp + best.MaxHp * (u.Def.KillHealRatio > 0 ? u.Def.KillHealRatio : 0.5));
-                    u.Cooldown = u.Interval;
+                    u.Cooldown = AttackDelay(u);
                 }
             }
+        }
+
+        private static double AttackDelay(CanonicalUnit u)
+        {
+            return u.Interval * (u.SuppressTimer > 0 ? 1.2 : 1.0);
         }
 
         private CanonicalEnemy FindForwardTarget(CanonicalUnit u, int row, double range)
@@ -1119,7 +1142,9 @@ namespace GeneGearSim.Canonical
             e.AttackCooldown -= step;
             if (e.AttackCooldown <= 0)
             {
-                blocker.Hp -= e.Damage;
+                double damage = e.Damage;
+                if (e.Def.Siege > 0 && blocker.MaxHp >= 350) damage *= e.Def.Siege;
+                blocker.Hp -= damage;
                 blocker.LastDamagedAt = Time;
                 e.AttackCooldown = e.Interval;
             }
@@ -1129,6 +1154,8 @@ namespace GeneGearSim.Canonical
         {
             foreach (var e in Enemies)
             {
+                if (!e.Alive) continue;
+                UpdateEnemyPassives(e, step);
                 if (!e.Alive) continue;
                 if (e.EatLeft >= 0)
                 {
@@ -1149,14 +1176,168 @@ namespace GeneGearSim.Canonical
                     EnemyDamages(e, blocker, step);
                     continue;
                 }
+                if (e.Def.Range > 0)
+                {
+                    CanonicalUnit rangedTarget = SelectAcidTarget(e);
+                    if (rangedTarget != null)
+                    {
+                        if (e.AttackCooldown <= 0)
+                        {
+                            e.AttackCooldown = e.Def.RangedInterval > 0 ? e.Def.RangedInterval : e.Interval;
+                            double ratio = e.Def.Dmg > 0 ? e.Def.RangedDmg / e.Def.Dmg : 1;
+                            rangedTarget.Hp -= e.Damage * ratio;
+                            rangedTarget.LastDamagedAt = Time;
+                            AcidCells.Add(new AcidCell
+                            {
+                                Row = rangedTarget.Row, Col = rangedTarget.Col, ExpiresAt = Time + (e.Def.AcidTime > 0 ? e.Def.AcidTime : 3),
+                                Dps = e.Def.AcidDps > 0 ? e.Def.AcidDps : 6
+                            });
+                        }
+                        continue;
+                    }
+                }
                 double speed = e.Speed;
-                if (InBounds(e.Row, cell, Rows, Cols) && Cells[e.Row, cell].VineOwner != null)
-                    speed *= Math.Max(0, 1 - Cells[e.Row, cell].VineSlow);
+                if (InBounds(e.Row, cell, Rows, Cols) && Cells[e.Row, cell].VineOwner != null && !e.Def.ControlImmune)
+                {
+                    double slow = Math.Min(0.6, Cells[e.Row, cell].VineSlow * (1 - e.Def.SlowResist));
+                    speed *= Math.Max(0, 1 - slow);
+                }
+                int roundedCell = Math.Max(0, Math.Min(Cols - 1, (int)Math.Round(e.ColF)));
+                if (e.Def.RotFeast && Cells[e.Row, roundedCell].Prion) speed *= 1.3;
                 e.ColF -= speed * step;
                 if (e.ColF < SideLeakCol)
                 {
                     Core = Math.Max(0, Core - e.CoreDmg);
                     e.Hp = 0; e.Leaked = true;
+                }
+            }
+        }
+
+        private void UpdateEnemyPassives(CanonicalEnemy e, double step)
+        {
+            var def = e.Def;
+            int roundedCell = Math.Max(0, Math.Min(Cols - 1, (int)Math.Round(e.ColF)));
+            if (def.RotFeast && Cells[e.Row, roundedCell].Prion && e.Hp < e.MaxHp)
+                e.Hp = Math.Min(e.MaxHp, e.Hp + 16 * step);
+            if (def.RotInterval > 0)
+            {
+                e.RotTimer -= step;
+                if (e.RotTimer <= 0)
+                {
+                    e.RotTimer = def.RotInterval;
+                    int[] dr = { -1, 1, 0, 0 };
+                    int[] dc = { 0, 0, -1, 1 };
+                    int placed = 0;
+                    for (int k = 0; k < 4 && placed < 2; k++)
+                    {
+                        int rr = e.Row + dr[k], cc = roundedCell + dc[k];
+                        if (AddPrion(rr, cc)) placed++;
+                    }
+                }
+            }
+            if (def.PsychicInterval > 0)
+            {
+                e.PsychicTimer -= step;
+                if (e.PsychicTimer <= 0)
+                {
+                    e.PsychicTimer = def.PsychicInterval;
+                    double raw = Math.Round((def.PsychicDamage > 0 ? def.PsychicDamage : 20) * (1 + e.Inherited.Count * 0.2));
+                    foreach (var u in Units)
+                    {
+                        if (!u.Alive || u.Row != e.Row) continue;
+                        if (u.Ability == "sym_trap" && u.SynergyLevel == 0) continue;
+                        u.Hp -= raw;
+                        u.LastDamagedAt = Time;
+                    }
+                }
+            }
+            if (def.ExecuteInterval > 0)
+            {
+                if (e.ExecuteLock > 0)
+                {
+                    e.ExecuteLock -= step;
+                    if (e.ExecuteLock <= 0)
+                    {
+                        var target = e.ExecuteTarget;
+                        e.ExecuteTarget = null;
+                        if (target != null && target.Alive)
+                        {
+                            double dmg = Math.Round(target.MaxHp * (def.ExecuteDamage > 0 ? def.ExecuteDamage : 1.0));
+                            target.Hp -= dmg;
+                            target.LastDamagedAt = Time;
+                        }
+                        e.ExecuteTimer = def.ExecuteInterval;
+                    }
+                }
+                else
+                {
+                    e.ExecuteTimer -= step;
+                    if (e.ExecuteTimer <= 0)
+                    {
+                        CanonicalUnit chosen = null;
+                        foreach (var u in Units)
+                        {
+                            if (!u.Alive || u.Row != e.Row) continue;
+                            if (Math.Abs(u.Col - e.ColF) > 6) continue;
+                            if (chosen == null || u.MaxHp > chosen.MaxHp) chosen = u;
+                        }
+                        if (chosen == null) e.ExecuteTimer = 1.5;
+                        else
+                        {
+                            e.ExecuteTarget = chosen;
+                            e.ExecuteLock = def.ExecuteLock > 0 ? def.ExecuteLock : 1.8;
+                        }
+                    }
+                }
+            }
+            if (def.JamInterval > 0)
+            {
+                e.JamTimer -= step;
+                if (e.JamTimer <= 0)
+                {
+                    e.JamTimer = def.JamInterval;
+                    double radius = def.JamRadius > 0 ? def.JamRadius : 3.2;
+                    foreach (var u in Units)
+                    {
+                        if (!u.Alive || u.Row != e.Row) continue;
+                        if (Math.Abs(u.Col - e.ColF) <= radius) u.SuppressTimer = Math.Max(u.SuppressTimer, 2.4);
+                    }
+                }
+            }
+        }
+
+        private CanonicalUnit SelectAcidTarget(CanonicalEnemy e)
+        {
+            var def = e.Def;
+            CanonicalUnit best = null;
+            int bestPriority = int.MaxValue;
+            double bestDistance = double.MaxValue;
+            foreach (var u in Units)
+            {
+                if (!u.Alive || u.Row != e.Row) continue;
+                double distance = e.ColF - u.Col;
+                if (distance < -0.5 || distance > def.Range) continue;
+                int priority = u.Def.Category == "build" ? 0
+                    : (u.MaxHp <= (def.PriorityMaxHp > 0 ? def.PriorityMaxHp : 300) ? 1 : 2);
+                if (priority < bestPriority || (priority == bestPriority && distance < bestDistance))
+                {
+                    best = u; bestPriority = priority; bestDistance = distance;
+                }
+            }
+            return best;
+        }
+
+        private void UpdateAcidCells(double step)
+        {
+            for (int i = AcidCells.Count - 1; i >= 0; i--)
+            {
+                var acid = AcidCells[i];
+                if (Time >= acid.ExpiresAt) { AcidCells.RemoveAt(i); continue; }
+                var u = UnitAtCell(acid.Row, acid.Col);
+                if (u != null && u.Alive)
+                {
+                    u.Hp -= acid.Dps * step;
+                    u.LastDamagedAt = Time;
                 }
             }
         }
@@ -1185,7 +1366,9 @@ namespace GeneGearSim.Canonical
                 }
                 if (hit != null)
                 {
-                    hit.Hp -= p.Damage;
+                    double damage = p.Damage;
+                    if (hit.Def.EmShield > 0 && p.Row != hit.Row) damage *= 1 - hit.Def.EmShield;
+                    hit.Hp -= damage;
                     continue;
                 }
                 p.RowF = newRow;
@@ -1230,6 +1413,15 @@ namespace GeneGearSim.Canonical
                 {
                     int cell = (int)Math.Floor(e.ColF);
                     AddPrion(e.Row, cell);
+                    int extra = (int)e.Def.DeathRot;
+                    if (extra > 0 && InBounds(e.Row, cell, Rows, Cols))
+                    {
+                        int[] dr = { -1, 1, 0, 0 };
+                        int[] dc = { 0, 0, -1, 1 };
+                        int placed = 0;
+                        for (int k = 0; k < 4 && placed < extra; k++)
+                            if (AddPrion(e.Row + dr[k], cell + dc[k])) placed++;
+                    }
                 }
             }
             Enemies.RemoveAll(e => !e.Alive);

@@ -312,4 +312,44 @@ public sealed class CanonicalSimulationTests
         for (int i = 0; i < 8; i++) s.Update(0.05);
         Assert.AreEqual(640.0, target.Hp, 1e-9);
     }
+
+    [Test]
+    public void SilencerPsychicPulseHitsSameRowEveryFiveSeconds()
+    {
+        var s = RootedPlantBoard();
+        Assert.IsTrue(s.TryDeploy("sym_amp", 3, 3));
+        var amp = s.UnitAtCell(3, 3);
+        var silencer = s.SpawnEnemyAt("silencer", 3, 5.5, 10000);
+        silencer.Speed = 0;
+        for (int i = 0; i < 101; i++) s.Update(0.05);
+        Assert.GreaterOrEqual(amp.Hp, 276.0);
+        Assert.LessOrEqual(amp.Hp, 276.2);
+        Assert.Greater(amp.SuppressTimer, 0);
+    }
+
+    [Test]
+    public void AcidSpitterStopsAtRangeAndLeavesAcid()
+    {
+        var s = RootedPlantBoard();
+        Assert.IsTrue(s.TryDeploy("sym_amp", 3, 0));
+        var amp = s.UnitAtCell(3, 0);
+        var spitter = s.SpawnEnemyAt("acid_spitter", 3, 3.0, 10000);
+        spitter.Speed = 0;
+        s.Update(0.05);
+        Assert.AreEqual(1, s.AcidCells.Count);
+        Assert.AreEqual(281.7, amp.Hp, 1e-9);
+    }
+
+    [Test]
+    public void WallbreakerSiegeMultiplierAppliesToLargeTargets()
+    {
+        var s = RootedPlantBoard();
+        Assert.IsTrue(s.TryDeploy("sym_amp", 3, 0));
+        Assert.IsTrue(s.TryDeploy("sym_rooter", 3, 1));
+        var rooter = s.UnitAtCell(3, 1);
+        var breaker = s.SpawnEnemyAt("wallbreaker", 3, 1.5, 10000);
+        breaker.Speed = 0;
+        s.Update(0.05);
+        Assert.AreEqual(4920.8, rooter.Hp, 1e-9);
+    }
 }

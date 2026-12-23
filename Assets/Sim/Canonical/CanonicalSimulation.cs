@@ -1,0 +1,1102 @@
+using System;
+using System.Collections.Generic;
+
+namespace GeneGearSim.Canonical
+{
+    // S1 native-rule shell. These names intentionally live beside the legacy
+    // M1 Simulation so the UI can be migrated without discarding working code.
+    public enum SimPhase { Prep, Wave, Won, Lost }
+    public enum WebTerrain { Undefined, Root, Space }
+
+    public sealed class WebCell
+    {
+        public WebTerrain Terrain;
+        public bool Prion;
+        public double Phase;
+        public double PrionBlockUntil;
+        public string VineOwner;
+        public double VineSlow;
+        public double VineRegen;
+    }
+
+    public sealed class CardSlot
+    {
+        public string DefId = "";
+        public CardDef Def;
+        public double Cooldown;
+    }
+
+    public sealed class CanonicalUnit
+    {
+        public int Id;
+        public string CardId = "";
+        public CardDef Def;
+        public string Ability = "";
+        public int Row, Col, Size = 1;
+        public double Hp, MaxHp;
+        public double Damage, Interval, Range;
+        public double Stability = 100;
+        public string ModG, ModM;
+        public double Shield;
+        public double LastDamagedAt;
+        public double Cooldown = 0.35;
+        public double VineCooldown;
+        public bool EnergyActive = true;
+        public double CurveDrain;
+        public int SynergyLevel;
+        public bool Alive { get { return Hp > 0; } }
+    }
+
+    public sealed class CanonicalEnemy
+    {
+        public int Id;
+        public string TypeId = "";
+        public EnemyDef Def;
+        public double ColF;
+        public int Row;
+        public double Hp, MaxHp;
+        public double Speed, Damage, Interval, AttackCooldown;
+        public double CoreDmg;
+        public bool Elite;
+        public bool Leaked;
+        public bool DeathProcessed;
+        public double EatLeft = -1;
+        public CanonicalUnit EatTarget;
+        public bool Alive { get { return Hp > 0 && !Leaked; } }
+    }
+
+    public sealed class CanonicalProjectile
+    {
+        public int Id;
+        public int Row;
+        public double Col;
+        public double DirRow, DirCol;
+        public double Traveled, MaxTravel;
+        public double Damage;
+        public string SourceCard = "";
+    }
+
+    public sealed class SpawnEntry
+    {
+        public string Type = "";
+        public int Row;
+        public bool Elite;
+    }
+
+    public sealed class DeployVerdict
+    {
+        public bool Ok;
+        public string Reason = "";
+        public CardDef Def;
+        public double Cost;
+        public double Cooldown;
+        public List<int[]> Cells = new List<int[]>();
+    }
+
+    /// <summary>
+    /// First canonical Web-rule slice: the economy/placement/wave shell and
+    /// eight plant cards (amp, converter, core, rooter, solar strike, purge,
+    /// sprout, wood wall). Other cards are rejected explicitly until ported.
+    /// </summary>
+    public sealed class CanonicalSimulation
+    {
+        public const double DefaultStep = 0.05;
+        private const double SideLeakCol = -0.48;
+        private static readonly HashSet<string> Supported = new HashSet<string>
+        {
+            "sym_amp", "sym_converter", "sym_core", "sym_rooter",
+            "solar_strike", "purge_spore", "sprout", "wood_wall"
+        };
+
+        public readonly string FactionId;
+        public readonly FactionDef Faction;
+        public readonly bool Endless;
+        public int Rows, Cols;
+        public WebCell[,] Cells;
+        public SimPhase Phase = SimPhase.Prep;
+        public double Time;
+        public int WaveIndex;
+        public int ClearedWave;
+        public double PrepRemaining = 22;
+        public double PrepDuration = 22;
+        public double Energy;
+        public double Core;
+        public double CoreMax;
+        public double WaveHpMul = 1, WaveDmgMul = 1;
+        public readonly List<CardSlot> Cards = new List<CardSlot>();
+        public readonly List<CanonicalUnit> Units = new List<CanonicalUnit>();
+        public readonly List<CanonicalEnemy> Enemies = new List<CanonicalEnemy>();
+        public readonly List<CanonicalProjectile> Projectiles = new List<CanonicalProjectile>();
+        public readonly List<string> Warehouse = new List<string>();
+        public int WarehouseCap = 30;
+        public int SolarChain;
+        public double SolarLastAt;
+        public bool EnergyBrownout;
+        public int PrionTotal;
+        public double PrionTimer = 5;
+        public double SpawnTimer;
+        public double SpawnPulseWait;
+        public int SpawnPulseSize;
+        public readonly List<SpawnEntry> SpawnQueue = new List<SpawnEntry>();
+        public readonly List<int> SpawnBatches = new List<int>();
+        public readonly List<int> SpawnPulseIds = new List<int>();
+        private readonly HashSet<int> spawnPulseSet = new HashSet<int>();
+        public int SpawnDone;
+        public int SpawnTotal;
+        public uint RngState;
+        public int NextEntityId = 1;
+        public string LastError = "";
+
+        public CanonicalSimulation(string factionId, uint seed = 0x1A2B3C4D, int? initialRows = null)
+        {
+            Faction = GameData.Faction(factionId);
+            if (Faction == null) throw new ArgumentException("unknown faction: " + factionId);
+            FactionId = factionId;
+            Endless = Faction.Endless;
+            int size = initialRows ?? (Faction.StartRows > 0 ? (int)Faction.StartRows : 7);
+            Rows = Cols = size;
+            RngState = seed;
+            Cells = CreateBoard(size, FactionId == "plant" || Faction.Endless ? 2 : 0);
+            Energy = Faction.StartEnergy;
+            Core = Faction.Core;
+            CoreMax = Faction.CoreMax;
+            foreach (var id in Faction.Cards)
+                Cards.Add(new CardSlot { DefId = id, Def = GameData.Card(id) });
+        }
+
+        public static bool IsSupported(string cardId)
+        {
+            return Supported.Contains(cardId);
+        }
+
+        private double NextRand()
+        {
+            unchecked
+            {
+                RngState += 0x6D2B79F5u;
+                uint t = RngState;
+                t = (t ^ (t >> 15)) * (t | 1u);
+                t ^= t + (t ^ (t >> 7)) * (t | 61u);
+                t ^= t >> 14;
+                return t / 4294967296.0;
+            }
+        }
+
+        private WebCell[,] CreateBoard(int size, int rootCols)
+        {
+            var cells = new WebCell[size, size];
+            for (int row = 0; row < size; row++)
+                for (int col = 0; col < size; col++)
+                    cells[row, col] = new WebCell
+                    {
+                        Terrain = col < rootCols ? WebTerrain.Root : WebTerrain.Undefined,
+                        Phase = NextRand() * Math.PI * 2.0
+                    };
+            return cells;
+        }
+
+        public int ActiveWaveId { get { return WaveIndex + 1; } }
+        public int TotalWaves { get { return GameData.Waves.Length; } }
+
+        public CardSlot Slot(string cardId)
+        {
+            for (int i = 0; i < Cards.Count; i++)
+                if (Cards[i].DefId == cardId) return Cards[i];
+            return null;
+        }
+
+        public CardDef DefOf(string cardId) { return GameData.Card(cardId); }
+
+        private bool FactionHas(string factionId)
+        {
+            return FactionId == factionId || FactionId == "chaos";
+        }
+
+        public int UnitCount(string cardId)
+        {
+            int n = 0;
+            foreach (var u in Units) if (u.Alive && u.CardId == cardId) n++;
+            return n;
+        }
+
+        public int ActiveUnitCountWith(string ability)
+        {
+            int n = 0;
+            foreach (var u in Units) if (u.Alive && u.Ability == ability && u.EnergyActive) n++;
+            return n;
+        }
+
+        public string AvailabilityReason(CardDef def)
+        {
+            if (def == null) return "卡牌数据损坏";
+            if (def.Condition == "sym_core" && UnitCount("sym_core") == 0)
+                return "需要先建造【光合聚能器】";
+            if (def.Condition == "obs_gravity" && UnitCount("obs_gravity") == 0)
+                return "需要先建造【引力控制器】";
+            var missing = new List<string>();
+            foreach (var req in def.Requires)
+                if (UnitCount(req) == 0)
+                {
+                    var reqDef = GameData.Card(req);
+                    missing.Add("【" + (reqDef != null ? reqDef.Name : req) + "】");
+                }
+            return missing.Count == 0 ? "" : "需要先建造 " + string.Join(" + ", missing);
+        }
+
+        public bool IsCardAvailable(string cardId)
+        {
+            var def = GameData.Card(cardId);
+            return def != null && AvailabilityReason(def) == "";
+        }
+
+        // JS Math.round is floor(x + 0.5) for non-negative prices.
+        private static double JsRound(double value)
+        {
+            return Math.Floor(value + 0.5);
+        }
+
+        public double EffectiveCost(CardDef def)
+        {
+            if (def == null) return 0;
+            if (def.FixedCost) return Math.Max(0, def.Cost);
+            double mult = 1;
+            if (def.Ability != "sym_converter")
+            {
+                int converters = ActiveUnitCountWith("sym_converter");
+                if (converters > 0)
+                {
+                    double cut = Math.Max(0, Math.Min(1, GameData.Card("sym_converter").CostReduction));
+                    mult *= Math.Pow(1 - cut, converters);
+                }
+            }
+            if (def.Ability == "sym_strike" && SolarChain > 0)
+                mult *= Math.Pow(def.ComboCostMul > 0 ? def.ComboCostMul : 2, SolarChain);
+            return Math.Max(0, JsRound(def.Cost * mult));
+        }
+
+        public double EffectiveCooldown(CardDef def)
+        {
+            if (def == null) return 0;
+            if (def.FixedCooldown) return Math.Max(0, def.Cooldown);
+            double mult = 1;
+            if (def.Ability != "sym_converter")
+            {
+                int converters = ActiveUnitCountWith("sym_converter");
+                if (converters > 0)
+                {
+                    double cut = Math.Max(0, Math.Min(1, GameData.Card("sym_converter").CooldownReduction));
+                    mult *= Math.Pow(1 - cut, converters);
+                }
+            }
+            if (FactionHas("human"))
+            {
+                int accelerators = ActiveUnitCountWith("ark_accel");
+                if (accelerators > 0)
+                {
+                    double cut = Math.Max(0, Math.Min(1, GameData.Card("ark_accel").CooldownReduction));
+                    mult *= Math.Pow(1 - cut, accelerators);
+                }
+            }
+            return Math.Max(0, def.Cooldown * mult);
+        }
+
+        public double EnergyPerSecond(bool allConsumers = false)
+        {
+            double rate = 0;
+            foreach (var u in Units)
+            {
+                if (!u.Alive || u.Def == null) continue;
+                double unitRate = u.Def.EnergyPerSecond;
+                if (u.Ability == "obs_curvature") unitRate = -Math.Max(0, Math.Min(u.Def.MaxDrain > 0 ? u.Def.MaxDrain : 16, u.CurveDrain));
+                if (unitRate == 0) continue;
+                if (unitRate < 0 && !allConsumers && !u.EnergyActive) continue;
+                rate += unitRate;
+            }
+            rate += Faction.Regen - PrionTotal * 0.065;
+            int amps = 0;
+            foreach (var u in Units) if (u.Alive && u.Ability == "sym_amp") amps++;
+            if (amps > 0 && Math.Abs(rate) >= 1e-9)
+                rate = rate > 0 ? rate * Math.Pow(1.1, amps) : rate * Math.Pow(0.9, amps);
+            return rate;
+        }
+
+        private void UpdateEnergySupply(double step)
+        {
+            var consumers = new List<CanonicalUnit>();
+            foreach (var u in Units)
+            {
+                if (!u.Alive || u.Def == null) continue;
+                if (u.Def.EnergyPerSecond < 0 || u.Ability == "obs_curvature") consumers.Add(u);
+            }
+            if (consumers.Count == 0)
+            {
+                EnergyBrownout = false;
+                return;
+            }
+            double consumerDrain = 0;
+            foreach (var u in consumers)
+            {
+                double unitRate = u.Ability == "obs_curvature"
+                    ? -Math.Max(0, Math.Min(u.Def.MaxDrain > 0 ? u.Def.MaxDrain : 16, u.CurveDrain))
+                    : u.Def.EnergyPerSecond;
+                consumerDrain += Math.Max(0, -unitRate);
+            }
+            if (EnergyBrownout)
+            {
+                foreach (var u in consumers) u.EnergyActive = false;
+                if (Energy >= Math.Max(1, consumerDrain))
+                {
+                    foreach (var u in consumers) u.EnergyActive = true;
+                    EnergyBrownout = false;
+                }
+                return;
+            }
+            double gross = EnergyPerSecond(true);
+            if (gross < 0 && Energy + gross * step < 0)
+            {
+                foreach (var u in consumers) u.EnergyActive = false;
+                EnergyBrownout = true;
+            }
+        }
+
+        private void UpdateEconomy(double step)
+        {
+            double comboWindow = GameData.Card("solar_strike").ComboWindow > 0 ? GameData.Card("solar_strike").ComboWindow : 15;
+            if (SolarChain > 0 && Time - SolarLastAt > comboWindow) SolarChain = 0;
+            Energy = Math.Max(0, Energy + EnergyPerSecond() * step);
+        }
+
+        private static bool InBounds(int row, int col, int rows, int cols)
+        {
+            return row >= 0 && row < rows && col >= 0 && col < cols;
+        }
+
+        private IEnumerable<int[]> Footprint(int row, int col, int size)
+        {
+            for (int dr = 0; dr < size; dr++)
+                for (int dc = 0; dc < size; dc++)
+                    yield return new[] { row + dr, col + dc };
+        }
+
+        public CanonicalUnit UnitAtCell(int row, int col)
+        {
+            foreach (var u in Units)
+            {
+                if (!u.Alive) continue;
+                if (u.Row <= row && row < u.Row + u.Size && u.Col <= col && col < u.Col + u.Size) return u;
+            }
+            return null;
+        }
+
+        public DeployVerdict CanPlay(string cardId, int row, int col)
+        {
+            var def = GameData.Card(cardId);
+            if (def == null) return Fail("没有这张卡");
+            if (!Supported.Contains(cardId)) return Fail("这张卡的原生规则尚未接入：" + def.Name);
+            if (Phase != SimPhase.Prep && Phase != SimPhase.Wave) return Fail("当前阶段无法部署");
+            var slot = Slot(cardId);
+            if (slot == null) return Fail("没有这张卡");
+            string availability = AvailabilityReason(def);
+            if (availability != "") return Fail(availability);
+            if (slot.Cooldown > 0) return Fail("冷却 " + slot.Cooldown.ToString("0.0") + "s");
+            double cost = EffectiveCost(def);
+            if (Energy < cost) return Fail("能量不足（需要 " + cost.ToString("0") + "）");
+            if (def.Kind == "unit")
+            {
+                int size = Math.Max(1, (int)Math.Round(def.Footprint));
+                if (!InBounds(row, col, Rows, Cols)) return Fail("目标不在草坪上");
+                if (def.Unique && UnitCount(cardId) > 0) return Fail("全场只能存在 1 座【" + def.Name + "】");
+                var cells = new List<int[]>();
+                foreach (var cell in Footprint(row, col, size))
+                {
+                    if (!InBounds(cell[0], cell[1], Rows, Cols))
+                        return Fail(size > 1 ? "完整菱形占地超出草坪边界" : "该格占地超出草坪边界");
+                    cells.Add(cell);
+                }
+                if (FactionHas("plant") && def.Faction == "plant")
+                    foreach (var cell in cells)
+                        if (Cells[cell[0], cell[1]].Terrain != WebTerrain.Root)
+                            return Fail("共生单位只能种在根系格上，先让根系延伸过来");
+                foreach (var cell in cells)
+                {
+                    if (Cells[cell[0], cell[1]].Prion)
+                        return Fail("腐化格无法部署，先净化");
+                    if (UnitAtCell(cell[0], cell[1]) != null)
+                        return Fail(size > 1 ? "完整菱形占地内有单位" : "该格已有单位");
+                    if (def.Category == "build")
+                        foreach (var e in Enemies)
+                            if (e.Alive && e.Row == cell[0] && Math.Abs(e.ColF - cell[1]) < 0.8)
+                                return Fail("敌人正在该格上，建筑无法放置");
+                }
+                return new DeployVerdict { Ok = true, Def = def, Cost = cost, Cooldown = EffectiveCooldown(def), Cells = cells };
+            }
+            if (!InBounds(row, col, Rows, Cols)) return Fail("目标不在草坪上");
+            int radius = Math.Max(0, (int)Math.Floor(def.SpellRadius));
+            var spellCells = new List<int[]>();
+            for (int dr = -radius; dr <= radius; dr++)
+                for (int dc = -radius; dc <= radius; dc++)
+                    if (InBounds(row + dr, col + dc, Rows, Cols)) spellCells.Add(new[] { row + dr, col + dc });
+            return new DeployVerdict { Ok = true, Def = def, Cost = cost, Cooldown = EffectiveCooldown(def), Cells = spellCells };
+        }
+
+        private DeployVerdict Fail(string reason)
+        {
+            LastError = reason;
+            return new DeployVerdict { Ok = false, Reason = reason };
+        }
+
+        public bool TryDeploy(string cardId, int row, int col)
+        {
+            var verdict = PlayCard(cardId, row, col);
+            return verdict.Ok;
+        }
+
+        public DeployVerdict PlayCard(string cardId, int row, int col)
+        {
+            var verdict = CanPlay(cardId, row, col);
+            if (!verdict.Ok) return verdict;
+            var def = verdict.Def;
+            var slot = Slot(cardId);
+            Energy -= verdict.Cost;
+            slot.Cooldown = verdict.Cooldown;
+            if (def.Kind == "unit")
+            {
+                PlaceUnit(def, row, col, verdict.Cells);
+            }
+            else
+            {
+                CastSpell(def, row, col, verdict.Cells);
+                if (def.Ability == "sym_strike")
+                {
+                    SolarChain += 1;
+                    SolarLastAt = Time;
+                }
+            }
+            LastError = "";
+            return verdict;
+        }
+
+        private void PlaceUnit(CardDef def, int row, int col, List<int[]> cells)
+        {
+            var u = new CanonicalUnit
+            {
+                Id = NextEntityId++, CardId = def.Id, Def = def, Ability = def.Ability,
+                Row = row, Col = col, Size = Math.Max(1, (int)Math.Round(def.Footprint)),
+                Hp = def.Hp, MaxHp = def.Hp, Damage = def.Dmg, Interval = def.Interval, Range = def.Range,
+                LastDamagedAt = Time, Cooldown = 0.35,
+                EnergyActive = !(EnergyBrownout && def.EnergyPerSecond < 0)
+            };
+            Units.Add(u);
+            RefreshPlantSynergy();
+            double rootRadius = def.RootRadius;
+            if (rootRadius > 0) GrowRoots(row, col, rootRadius);
+            if (def.Ability == "sym_rooter")
+            {
+                PaintPlantVines(u);
+                u.VineCooldown = 1.0;
+            }
+        }
+
+        private void CastSpell(CardDef def, int row, int col, List<int[]> cells)
+        {
+            if (def.Ability == "sym_strike")
+            {
+                double damage = (def.Damage > 0 ? def.Damage : 100) * (1 + SolarChain);
+                foreach (var e in Enemies)
+                {
+                    if (!e.Alive) continue;
+                    bool inArea = false;
+                    foreach (var cell in cells)
+                        if (cell[0] == e.Row && Math.Abs(e.ColF - cell[1]) <= 0.9) { inArea = true; break; }
+                    if (inArea) e.Hp -= damage;
+                }
+            }
+            else if (def.Ability == "sym_powder")
+            {
+                double heal = def.Heal > 0 ? def.Heal : 50;
+                foreach (var cell in cells) ClearPrion(cell[0], cell[1]);
+                foreach (var u in Units)
+                {
+                    if (!u.Alive) continue;
+                    bool inArea = false;
+                    foreach (var cell in cells)
+                        if (u.Row <= cell[0] && cell[0] < u.Row + u.Size && u.Col <= cell[1] && cell[1] < u.Col + u.Size) { inArea = true; break; }
+                    if (inArea) u.Hp = Math.Min(u.MaxHp, u.Hp + heal);
+                }
+            }
+        }
+
+        public int GrowRoots(int row, int col, double radius)
+        {
+            int steps = Math.Max(0, (int)Math.Round(radius));
+            if (!InBounds(row, col, Rows, Cols)) return 0;
+            var seen = new bool[Rows, Cols];
+            var frontier = new List<int[]> { new[] { row, col } };
+            seen[row, col] = true;
+            for (int s = 0; s < steps; s++)
+            {
+                var next = new List<int[]>();
+                foreach (var c in frontier)
+                    for (int dr = -1; dr <= 1; dr++)
+                        for (int dc = -1; dc <= 1; dc++)
+                        {
+                            if (dr == 0 && dc == 0) continue;
+                            int r = c[0] + dr, cc = c[1] + dc;
+                            if (!InBounds(r, cc, Rows, Cols) || seen[r, cc]) continue;
+                            seen[r, cc] = true; next.Add(new[] { r, cc });
+                        }
+                frontier = next;
+            }
+            int changed = 0;
+            for (int r = 0; r < Rows; r++)
+                for (int c = 0; c < Cols; c++)
+                {
+                    if (!seen[r, c]) continue;
+                    var cell = Cells[r, c];
+                    if (cell.Prion)
+                    {
+                        ClearPrion(r, c);
+                        cell.VineOwner = null;
+                        if (cell.Terrain != WebTerrain.Undefined) { cell.Terrain = WebTerrain.Undefined; changed++; }
+                        continue;
+                    }
+                    if (cell.Terrain == WebTerrain.Root) continue;
+                    cell.Terrain = WebTerrain.Root;
+                    changed++;
+                }
+            return changed;
+        }
+
+        private HashSet<string> NeighborCells(int row, int col)
+        {
+            var set = new HashSet<string>();
+            for (int dr = -1; dr <= 1; dr++)
+                for (int dc = -1; dc <= 1; dc++)
+                {
+                    int r = row + dr, c = col + dc;
+                    if (InBounds(r, c, Rows, Cols)) set.Add(r + ":" + c);
+                }
+            return set;
+        }
+
+        private void PaintPlantVines(CanonicalUnit u)
+        {
+            var def = u.Def;
+            int radius = Math.Max(0, (int)Math.Round(def.VineRadius > 0 ? def.VineRadius : 2));
+            var allowed = new HashSet<string>();
+            var seen = new HashSet<string> { u.Row + ":" + u.Col };
+            var frontier = new List<int[]> { new[] { u.Row, u.Col } };
+            allowed.Add(u.Row + ":" + u.Col);
+            for (int s = 0; s < radius; s++)
+            {
+                var next = new List<int[]>();
+                foreach (var c in frontier)
+                    foreach (var key in NeighborCells(c[0], c[1]))
+                    {
+                        if (seen.Contains(key)) continue;
+                        seen.Add(key);
+                        var pieces = key.Split(':');
+                        int r = int.Parse(pieces[0]), cc = int.Parse(pieces[1]);
+                        next.Add(new[] { r, cc });
+                        allowed.Add(key);
+                    }
+                frontier = next;
+            }
+            for (int r = 0; r < Rows; r++)
+                for (int c = 0; c < Cols; c++)
+                {
+                    var cell = Cells[r, c];
+                    if (cell.VineOwner == u.Id.ToString() && !allowed.Contains(r + ":" + c)) cell.VineOwner = null;
+                }
+            foreach (var key in allowed)
+            {
+                var pieces = key.Split(':');
+                int r = int.Parse(pieces[0]), c = int.Parse(pieces[1]);
+                var cell = Cells[r, c];
+                if (cell.VineOwner != null && cell.VineOwner != u.Id.ToString()) continue;
+                cell.VineOwner = u.Id.ToString();
+                cell.VineSlow = def.VineSlow > 0 ? def.VineSlow : 0.5;
+                cell.VineRegen = def.VineRegen > 0 ? def.VineRegen : 5;
+                if (cell.Prion) ClearPrion(r, c);
+                if (cell.Terrain == WebTerrain.Undefined) cell.Terrain = WebTerrain.Root;
+            }
+        }
+
+        private void RefreshPlantSynergy()
+        {
+            foreach (var u in Units)
+            {
+                if (!u.Alive || u.Ability != "sym_shooter") continue;
+                int n = 0;
+                foreach (var o in Units)
+                {
+                    if (o == u || !o.Alive || o.Def == null || o.Def.Faction != "plant") continue;
+                    if (Math.Abs(o.Row - u.Row) <= 1 && Math.Abs(o.Col - u.Col) <= 1) n++;
+                }
+                int max = u.Def.SynergyMax > 0 ? (int)u.Def.SynergyMax : 5;
+                n = Math.Min(max, n);
+                double newMax = u.Def.Hp + u.Def.SynergyHp * n;
+                double delta = newMax - u.MaxHp;
+                u.MaxHp = newMax;
+                if (delta > 0) u.Hp += delta;
+                u.Hp = Math.Min(u.MaxHp, Math.Max(1, u.Hp));
+                u.SynergyLevel = n;
+                u.Damage = u.Def.Dmg + u.Def.SynergyDmg * n;
+                u.Interval = u.Def.Interval / (1.0 + u.Def.SynergyAspd * n);
+            }
+        }
+
+        private bool AddPrion(int row, int col)
+        {
+            if (!InBounds(row, col, Rows, Cols)) return false;
+            var cell = Cells[row, col];
+            if (cell.Prion || Time < cell.PrionBlockUntil) return false;
+            if (PrionTotal >= PrionCapacity) return false;
+            cell.Prion = true;
+            PrionTotal++;
+            return true;
+        }
+
+        private bool ClearPrion(int row, int col)
+        {
+            if (!InBounds(row, col, Rows, Cols)) return false;
+            var cell = Cells[row, col];
+            if (!cell.Prion) return false;
+            cell.Prion = false;
+            PrionTotal = Math.Max(0, PrionTotal - 1);
+            return true;
+        }
+
+        public int PrionCapacity { get { return 28 + 6 * Math.Max(0, Rows - 7); } }
+
+        private void UpdatePrions(double step)
+        {
+            PrionTimer -= step;
+            if (PrionTimer > 0) return;
+            PrionTimer = 4.6;
+            if (PrionTotal == 0 || PrionTotal >= PrionCapacity) return;
+            var sources = new List<int[]>();
+            for (int r = 0; r < Rows; r++)
+                for (int c = 0; c < Cols; c++)
+                {
+                    if (!Cells[r, c].Prion) continue;
+                    int[] dr = { -1, 1, 0, 0 };
+                    int[] dc = { 0, 0, -1, 1 };
+                    for (int k = 0; k < 4; k++)
+                    {
+                        int rr = r + dr[k], cc = c + dc[k];
+                        if (InBounds(rr, cc, Rows, Cols) && !Cells[rr, cc].Prion) sources.Add(new[] { rr, cc });
+                    }
+                }
+            if (sources.Count == 0) return;
+            int pick = Math.Min(sources.Count - 1, (int)(NextRand() * sources.Count));
+            AddPrion(sources[pick][0], sources[pick][1]);
+        }
+
+        public int EarlyStartWave()
+        {
+            if (Phase != SimPhase.Prep) return -1;
+            int bonus = Math.Max(0, Math.Min(36, (int)Math.Floor(PrepRemaining * 1.7)));
+            Energy += bonus;
+            StartWave();
+            return bonus;
+        }
+
+        public bool StartWave()
+        {
+            if (Phase != SimPhase.Prep) return false;
+            var wave = GameData.Waves[WaveIndex];
+            Phase = SimPhase.Wave;
+            PrepRemaining = 0;
+            SpawnQueue.Clear();
+            SpawnQueue.AddRange(BuildSpawnQueue(wave, Rows, FactionId));
+            SpawnTotal = SpawnQueue.Count;
+            SpawnBatches.Clear();
+            SpawnBatches.AddRange(SpawnBatchSizes(SpawnTotal));
+            SpawnPulseIds.Clear();
+            spawnPulseSet.Clear();
+            SpawnPulseSize = 0;
+            SpawnPulseWait = 0;
+            SpawnDone = 0;
+            SpawnTimer = 1.15;
+            WaveHpMul = wave.HpMul > 0 ? wave.HpMul : 1;
+            WaveDmgMul = wave.DmgMul > 0 ? wave.DmgMul : 1;
+            return true;
+        }
+
+        public static int[] SpawnBatchSizes(int total)
+        {
+            double[] percents = { .1, .1, .1, .1, .1, .2, .3 };
+            int[] sizes = new int[7];
+            if (total <= 0) return sizes;
+            if (total < 7)
+            {
+                for (int i = 0; i < total; i++) sizes[i] = 1;
+                return sizes;
+            }
+            double[] exact = new double[7];
+            int assigned = 0;
+            for (int i = 0; i < 7; i++) { exact[i] = percents[i] * total; sizes[i] = (int)Math.Floor(exact[i]); assigned += sizes[i]; }
+            int remaining = total - assigned;
+            var order = new List<int> { 0, 1, 2, 3, 4, 5, 6 };
+            order.Sort((a, b) =>
+            {
+                double fa = exact[a] - Math.Floor(exact[a]), fb = exact[b] - Math.Floor(exact[b]);
+                int cmp = fb.CompareTo(fa);
+                return cmp != 0 ? cmp : a.CompareTo(b);
+            });
+            for (int i = 0; remaining > 0; i = (i + 1) % order.Count)
+            {
+                sizes[order[i]]++; remaining--;
+            }
+            for (int i = 0; i < sizes.Length; i++)
+            {
+                if (sizes[i] > 0) continue;
+                int donor = -1;
+                for (int j = 0; j < sizes.Length; j++)
+                {
+                    if (j == i || sizes[j] <= 1) continue;
+                    if (donor < 0 || sizes[j] > sizes[donor]) donor = j;
+                }
+                if (donor >= 0) { sizes[donor]--; sizes[i]++; }
+            }
+            return sizes;
+        }
+
+        public static List<SpawnEntry> BuildSpawnQueue(WaveDef wave, int rows, string factionId)
+        {
+            int waveId = (int)wave.Id;
+            int rowStep = rows % 2 == 1 ? 2 : 1;
+            var queue = new List<SpawnEntry>();
+            for (int i = 0; i < wave.Entries.Length; i++)
+                queue.Add(new SpawnEntry { Type = wave.Entries[i].Type, Row = (i * rowStep + waveId * 3) % rows });
+            int eliteCount;
+            if (!GameData.EliteSchedule.TryGetValue(waveId, out eliteCount)) eliteCount = 0;
+            var pool = new List<string>();
+            if (factionId == "chaos") pool.AddRange(GameData.ChaosEliteTypes);
+            else
+            {
+                string eliteId;
+                pool.Add(GameData.FactionElites.TryGetValue(factionId, out eliteId) ? eliteId : GameData.FactionElites["plant"]);
+            }
+            if (waveId >= GameData.LateEliteStartWave) pool.Add(GameData.LateElite);
+            for (int i = 0; i < eliteCount; i++)
+            {
+                int at = Math.Min(queue.Count, (int)Math.Floor(queue.Count * 0.66) + i * 2);
+                queue.Insert(at, new SpawnEntry { Type = pool[i % pool.Count], Row = (waveId * 3 + i * rowStep) % rows, Elite = true });
+            }
+            return queue;
+        }
+
+        private void UpdateSpawns(double step)
+        {
+            if (SpawnQueue.Count == 0) return;
+            if (SpawnPulseSize == 0)
+            {
+                SpawnTimer -= step;
+                if (SpawnTimer > 0) return;
+            }
+            else
+            {
+                SpawnPulseWait += step;
+                int alive = 0;
+                foreach (var e in Enemies) if (e.Alive && spawnPulseSet.Contains(e.Id)) alive++;
+                if (alive > SpawnPulseSize * 0.05 && SpawnPulseWait < 60) return;
+            }
+            int batch = SpawnBatches.Count > 0 ? SpawnBatches[0] : 1;
+            if (SpawnBatches.Count > 0) SpawnBatches.RemoveAt(0);
+            var ids = new List<int>();
+            for (int i = 0; i < batch && SpawnQueue.Count > 0; i++)
+            {
+                var entry = SpawnQueue[0]; SpawnQueue.RemoveAt(0);
+                var enemy = SpawnEnemy(entry);
+                if (enemy != null) ids.Add(enemy.Id);
+                SpawnDone++;
+            }
+            SpawnPulseIds.Clear(); SpawnPulseIds.AddRange(ids);
+            spawnPulseSet.Clear(); foreach (var id in ids) spawnPulseSet.Add(id);
+            SpawnPulseSize = ids.Count;
+            SpawnPulseWait = 0;
+            SpawnTimer = 0;
+        }
+
+        public CanonicalEnemy SpawnEnemyAt(string typeId, int row, double colF, double hp = -1)
+        {
+            var def = GameData.Enemy(typeId);
+            if (def == null) return null;
+            var e = new CanonicalEnemy
+            {
+                Id = NextEntityId++, TypeId = typeId, Def = def, Row = row, ColF = colF,
+                Hp = hp >= 0 ? hp : JsRound(def.Hp * WaveHpMul),
+                MaxHp = hp >= 0 ? hp : JsRound(def.Hp * WaveHpMul),
+                Speed = def.Speed, Damage = def.Dmg * WaveDmgMul, Interval = def.Interval,
+                AttackCooldown = 0, CoreDmg = def.CoreDmg
+            };
+            Enemies.Add(e);
+            return e;
+        }
+
+        private CanonicalEnemy SpawnEnemy(SpawnEntry entry)
+        {
+            var e = SpawnEnemyAt(entry.Type, entry.Row, Cols + 0.45);
+            if (e != null) e.Elite = entry.Elite;
+            return e;
+        }
+
+        public void Update(double dt)
+        {
+            if (Phase == SimPhase.Won || Phase == SimPhase.Lost) return;
+            double step = Math.Max(0, Math.Min(0.08, dt));
+            if (step <= 0) return;
+            Time += step;
+            if (Phase == SimPhase.Prep)
+            {
+                PrepRemaining -= step;
+                if (PrepRemaining <= 0) { PrepRemaining = 0; StartWave(); }
+            }
+            UpdateEnergySupply(step);
+            UpdateEconomy(step);
+            UpdatePrions(step);
+            foreach (var slot in Cards) if (slot.Cooldown > 0) slot.Cooldown = Math.Max(0, slot.Cooldown - step);
+            if (Phase == SimPhase.Wave) UpdateSpawns(step);
+            RefreshPlantSynergy();
+            UpdateUnits(step);
+            UpdateEnemies(step);
+            UpdateProjectiles(step);
+            ProcessDeaths();
+            if (Core <= 0) { Core = 0; Phase = SimPhase.Lost; return; }
+            if (Phase == SimPhase.Wave && SpawnQueue.Count == 0 && !AnyAlive(Enemies)) CompleteWave();
+        }
+
+        public void Step() { Update(DefaultStep); }
+
+        private static bool AnyAlive(List<CanonicalEnemy> enemies)
+        {
+            foreach (var e in enemies) if (e.Alive) return true;
+            return false;
+        }
+
+        private void UpdateUnits(double step)
+        {
+            for (int i = 0; i < Units.Count; i++)
+            {
+                var u = Units[i];
+                if (!u.Alive) continue;
+                var cell = Cells[u.Row, u.Col];
+                if (u.Def.Faction == "plant" && !cell.Prion)
+                    u.Hp = Math.Min(u.MaxHp, u.Hp + 3 * step);
+                if (cell.VineOwner != null)
+                    u.Hp = Math.Min(u.MaxHp, u.Hp + cell.VineRegen * step);
+                if (u.Ability == "sym_wall" && Time - u.LastDamagedAt >= (u.Def.RegenDelay > 0 ? u.Def.RegenDelay : 10))
+                    u.Hp = Math.Min(u.MaxHp, u.Hp + (u.Def.RegenRate > 0 ? u.Def.RegenRate : 100) * step);
+                if (u.Ability == "sym_rooter")
+                {
+                    u.VineCooldown -= step;
+                    if (u.VineCooldown <= 0) { u.VineCooldown = 1.0; PaintPlantVines(u); }
+                }
+                if (u.Ability == "sym_shooter")
+                {
+                    u.Cooldown -= step;
+                    if (u.Cooldown > 0) continue;
+                    CanonicalEnemy best = null;
+                    foreach (var e in Enemies)
+                    {
+                        if (!e.Alive || e.Row != u.Row) continue;
+                        double gap = e.ColF - (u.Col + 0.5);
+                        if (gap < -0.3 || gap > u.Range) continue;
+                        if (best == null || e.ColF < best.ColF) best = e;
+                    }
+                    if (best == null) continue;
+                    double dmg = u.Damage;
+                    if (!cell.Prion) dmg *= 1.2;
+                    var p = new CanonicalProjectile
+                    {
+                        Id = NextEntityId++, Row = u.Row, Col = u.Col + 0.5, DirRow = 0, DirCol = 1,
+                        MaxTravel = Math.Max(0.01, best.ColF - (u.Col + 0.5)), Damage = dmg, SourceCard = u.CardId
+                    };
+                    Projectiles.Add(p);
+                    u.Cooldown = u.Interval;
+                }
+            }
+        }
+
+        private void EnemyDamages(CanonicalEnemy e, CanonicalUnit blocker, double step)
+        {
+            if (e.Def.Eat && blocker.Hp < blocker.MaxHp * (e.Def.Threshold > 0 ? e.Def.Threshold : 0.1))
+            {
+                e.EatLeft = e.Def.EatTime > 0 ? e.Def.EatTime : 2.2;
+                e.EatTarget = blocker;
+                return;
+            }
+            e.AttackCooldown -= step;
+            if (e.AttackCooldown <= 0)
+            {
+                blocker.Hp -= e.Damage;
+                blocker.LastDamagedAt = Time;
+                e.AttackCooldown = e.Interval;
+            }
+        }
+
+        private void UpdateEnemies(double step)
+        {
+            foreach (var e in Enemies)
+            {
+                if (!e.Alive) continue;
+                if (e.EatLeft >= 0)
+                {
+                    e.EatLeft -= step;
+                    if (e.EatTarget == null || !e.EatTarget.Alive) e.EatLeft = -1;
+                    else if (e.EatLeft <= 0)
+                    {
+                        e.EatTarget.Hp = 0;
+                        e.EatLeft = -1;
+                        e.Hp = Math.Min(e.MaxHp, e.Hp + 80);
+                    }
+                    continue;
+                }
+                int cell = (int)Math.Floor(e.ColF);
+                CanonicalUnit blocker = InBounds(e.Row, cell, Rows, Cols) ? UnitAtCell(e.Row, cell) : null;
+                if (blocker != null && e.ColF - cell < 0.55)
+                {
+                    EnemyDamages(e, blocker, step);
+                    continue;
+                }
+                double speed = e.Speed;
+                if (InBounds(e.Row, cell, Rows, Cols) && Cells[e.Row, cell].VineOwner != null)
+                    speed *= Math.Max(0, 1 - Cells[e.Row, cell].VineSlow);
+                e.ColF -= speed * step;
+                if (e.ColF < SideLeakCol)
+                {
+                    Core = Math.Max(0, Core - e.CoreDmg);
+                    e.Hp = 0; e.Leaked = true;
+                }
+            }
+        }
+
+        private void UpdateProjectiles(double step)
+        {
+            if (Projectiles.Count == 0) return;
+            var keep = new List<CanonicalProjectile>();
+            foreach (var p in Projectiles)
+            {
+                double advance = Math.Min(5.0 * step, Math.Max(0, p.MaxTravel - p.Traveled));
+                double oldCol = p.Col;
+                double newCol = p.Col + advance * p.DirCol;
+                CanonicalEnemy hit = null;
+                foreach (var e in Enemies)
+                {
+                    if (!e.Alive || e.Row != p.Row) continue;
+                    if (e.ColF < oldCol - 0.36 || e.ColF > newCol + 0.36) continue;
+                    if (hit == null || e.ColF < hit.ColF) hit = e;
+                }
+                if (hit != null)
+                {
+                    hit.Hp -= p.Damage;
+                    continue;
+                }
+                p.Col = newCol;
+                p.Traveled += advance;
+                if (p.Traveled < p.MaxTravel - 1e-9) keep.Add(p);
+            }
+            Projectiles.Clear(); Projectiles.AddRange(keep);
+        }
+
+        private void ProcessDeaths()
+        {
+            foreach (var e in Enemies)
+            {
+                if (e.Alive || e.DeathProcessed) continue;
+                e.DeathProcessed = true;
+                if (!e.Leaked && e.Def.OnDeathPrion)
+                {
+                    int cell = (int)Math.Floor(e.ColF);
+                    AddPrion(e.Row, cell);
+                }
+            }
+            Enemies.RemoveAll(e => !e.Alive);
+            for (int i = Units.Count - 1; i >= 0; i--)
+                if (!Units[i].Alive)
+                {
+                    var dead = Units[i];
+                    for (int r = 0; r < Rows; r++)
+                        for (int c = 0; c < Cols; c++)
+                            if (Cells[r, c].VineOwner == dead.Id.ToString()) Cells[r, c].VineOwner = null;
+                    Units.RemoveAt(i);
+                }
+            RefreshPlantSynergy();
+        }
+
+        private void CompleteWave()
+        {
+            var wave = GameData.Waves[WaveIndex];
+            ClearedWave = (int)wave.Id;
+            Energy += wave.Reward;
+            if (!Endless && WaveIndex >= GameData.Waves.Length - 1)
+            {
+                Phase = SimPhase.Won;
+                return;
+            }
+            Core = Math.Min(CoreMax, Core + 6);
+            WaveIndex += 1;
+            Phase = SimPhase.Prep;
+            PrepRemaining = 13;
+            PrepDuration = 13;
+            GrantParts(GameData.PartsPerWave);
+            int target = Endless ? Rows : BoardRowsForWave(WaveIndex);
+            if (target > Rows) ExpandBoardTo(target);
+        }
+
+        public static int BoardRowsForWave(int waveIndex)
+        {
+            return waveIndex < 3 ? 7 : waveIndex < 6 ? 9 : 11;
+        }
+
+        private void GrantParts(int count)
+        {
+            // S1 only needs a valid warehouse grant with at least one G and one M.
+            string[] sample = { "photoskin", "rootdrill", "selfgear", "nerve", "quarantine", "blindspore" };
+            for (int i = 0; i < count; i++)
+            {
+                if (Warehouse.Count >= WarehouseCap) break;
+                Warehouse.Add(sample[(ClearedWave + i) % sample.Length]);
+            }
+        }
+
+        public bool ExpandBoardTo(int newSize)
+        {
+            if (newSize <= Rows) return false;
+            int offset = Math.Max(1, (newSize - Rows) / 2);
+            var old = Cells;
+            int oldRows = Rows, oldCols = Cols;
+            var next = new WebCell[newSize, newSize];
+            for (int r = 0; r < newSize; r++)
+                for (int c = 0; c < newSize; c++)
+                    next[r, c] = new WebCell { Terrain = WebTerrain.Undefined };
+            for (int r = 0; r < oldRows; r++)
+                for (int c = 0; c < oldCols; c++)
+                    next[r + offset, c + offset] = old[r, c];
+            for (int r = 0; r < newSize; r++)
+                for (int c = 0; c < newSize; c++)
+                {
+                    int or = r - offset, oc = c - offset;
+                    if (or >= 0 && or < oldRows && oc >= 0 && oc < oldCols) continue;
+                    int[] dr = { -1, 1, 0, 0 };
+                    int[] dc = { 0, 0, -1, 1 };
+                    for (int k = 0; k < 4; k++)
+                    {
+                        int nr = r + dr[k] - offset, nc = c + dc[k] - offset;
+                        if (nr < 0 || nr >= oldRows || nc < 0 || nc >= oldCols) continue;
+                        if (old[nr, nc].Prion) next[r, c].Prion = true;
+                    }
+                }
+            Cells = next;
+            Rows = Cols = newSize;
+            foreach (var u in Units) { u.Row += offset; u.Col += offset; }
+            foreach (var e in Enemies) { e.Row += offset; e.ColF += offset; }
+            foreach (var p in Projectiles) p.Row += offset;
+            PrionTotal = 0;
+            for (int r = 0; r < Rows; r++) for (int c = 0; c < Cols; c++) if (Cells[r, c].Prion) PrionTotal++;
+            return true;
+        }
+    }
+}

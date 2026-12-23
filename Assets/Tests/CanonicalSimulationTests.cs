@@ -1,0 +1,252 @@
+using System.Collections.Generic;
+using NUnit.Framework;
+using GeneGearSim;
+using GeneGearSim.Canonical;
+
+public sealed class CanonicalSimulationTests
+{
+    [Test]
+    public void PlantStartMatchesWebRulesShell()
+    {
+        var s = new CanonicalSimulation("plant", 42u);
+        Assert.AreEqual(300.0, s.Energy, 1e-9);
+        Assert.AreEqual(220.0, s.Core, 1e-9);
+        Assert.AreEqual(220.0, s.CoreMax, 1e-9);
+        Assert.AreEqual(7, s.Rows);
+        Assert.AreEqual(7, s.Cols);
+        Assert.AreEqual(SimPhase.Prep, s.Phase);
+        Assert.AreEqual(22.0, s.PrepRemaining, 1e-9);
+        Assert.AreEqual(0, s.Warehouse.Count);
+        Assert.AreEqual(30, s.WarehouseCap);
+        Assert.AreEqual(12, s.Cards.Count);
+        Assert.AreEqual(WebTerrain.Root, s.Cells[0, 0].Terrain);
+        Assert.AreEqual(WebTerrain.Root, s.Cells[4, 1].Terrain);
+        Assert.AreEqual(WebTerrain.Undefined, s.Cells[2, 2].Terrain);
+        Assert.AreEqual(0.1, s.EnergyPerSecond(), 1e-9);
+    }
+
+    [Test]
+    public void RootGrowthAndPlantPlacementLegality()
+    {
+        var s = new CanonicalSimulation("plant", 42u);
+        Assert.IsTrue(s.TryDeploy("sym_amp", 2, 1));
+        Assert.AreEqual(250.0, s.Energy, 1e-9);
+        Assert.AreEqual(WebTerrain.Root, s.Cells[2, 2].Terrain);
+        Assert.AreEqual(WebTerrain.Root, s.Cells[2, 3].Terrain);
+        double before = s.Energy;
+        var bad = s.CanPlay("sprout", 2, 4);
+        Assert.IsFalse(bad.Ok);
+        Assert.IsTrue(bad.Reason.Contains("根系"));
+        Assert.IsFalse(s.TryDeploy("sprout", 2, 4));
+        Assert.AreEqual(before, s.Energy, 1e-9);
+    }
+
+    [Test]
+    public void AmplifierEnergyFormulaAndConverterDiscounts()
+    {
+        var s = new CanonicalSimulation("plant", 1u);
+        s.Energy = 1000;
+        Assert.IsTrue(s.TryDeploy("sym_amp", 2, 1));
+        Assert.AreEqual(2.31, s.EnergyPerSecond(), 1e-9);
+        s.Slot("sym_amp").Cooldown = 0;
+        Assert.IsTrue(s.TryDeploy("sym_amp", 4, 1));
+        Assert.AreEqual(4.961, s.EnergyPerSecond(), 1e-9);
+        Assert.IsTrue(s.TryDeploy("sym_converter", 0, 1));
+        Assert.AreEqual(18.0, s.EffectiveCost(GameData.Card("sprout")), 1e-9);
+        Assert.AreEqual(5.4, s.EffectiveCooldown(GameData.Card("sprout")), 1e-9);
+        Assert.AreEqual(25.0, s.EffectiveCost(GameData.Card("sym_converter")), 1e-9);
+        s.Slot("sym_converter").Cooldown = 0;
+        Assert.IsTrue(s.TryDeploy("sym_converter", 4, 0));
+        Assert.AreEqual(16.0, s.EffectiveCost(GameData.Card("sprout")), 1e-9);
+        Assert.AreEqual(4.86, s.EffectiveCooldown(GameData.Card("sprout")), 1e-9);
+        Assert.AreEqual(3.0, s.EffectiveCooldown(GameData.Card("solar_strike")), 1e-9);
+        s.Slot("sym_converter").Cooldown = 0;
+        Assert.IsTrue(s.TryDeploy("sym_converter", 0, 0));
+        Assert.AreEqual(1.331, s.EnergyPerSecond(), 1e-9);
+
+        // One amp and three converters: (0.1 + 2 - 3) * 0.9^1 = -0.81/s.
+        var n = new CanonicalSimulation("plant", 1u);
+        n.Energy = 1000;
+        Assert.IsTrue(n.TryDeploy("sym_amp", 2, 1));
+        int[] nr = { 0, 4, 0 };
+        int[] nc = { 1, 1, 0 };
+        for (int i = 0; i < 3; i++)
+        {
+            n.Slot("sym_converter").Cooldown = 0;
+            Assert.IsTrue(n.TryDeploy("sym_converter", nr[i], nc[i]));
+        }
+        Assert.AreEqual(-0.81, n.EnergyPerSecond(), 1e-9);
+    }
+
+    [Test]
+    public void BrownoutTurnsAllConsumersOffAndRestores()
+    {
+        var s = new CanonicalSimulation("plant", 1u);
+        s.Energy = 1000;
+        Assert.IsTrue(s.TryDeploy("sym_amp", 2, 1));
+        int[] rows = { 0, 4, 0 };
+        int[] cols = { 1, 1, 0 };
+        for (int i = 0; i < 3; i++)
+        {
+            s.Slot("sym_converter").Cooldown = 0;
+            Assert.IsTrue(s.TryDeploy("sym_converter", rows[i], cols[i]));
+        }
+        s.Energy = 0.01;
+        s.Update(0.05);
+        Assert.IsTrue(s.EnergyBrownout);
+        Assert.AreEqual(0, s.ActiveUnitCountWith("sym_converter"));
+        Assert.AreEqual(20.0, s.EffectiveCost(GameData.Card("sprout")), 1e-9);
+        Assert.AreEqual(2.31, s.EnergyPerSecond(), 1e-9);
+    }
+
+    private static CanonicalSimulation SolarSetup(out CanonicalEnemy target)
+    {
+        var s = new CanonicalSimulation("plant", 7u);
+        s.Energy = 100000;
+        s.GrowRoots(3, 3, 20);
+        Assert.IsTrue(s.TryDeploy("sym_amp", 2, 1));
+        s.Slot("sym_amp").Cooldown = 0;
+        Assert.IsTrue(s.TryDeploy("sym_converter", 0, 1));
+        Assert.IsTrue(s.TryDeploy("sym_core", 3, 1));
+        target = s.SpawnEnemyAt("crawler", 3, 3, 10000);
+        return s;
+    }
+
+    [Test]
+    public void SolarStrikeChainCostAndDamage()
+    {
+        CanonicalEnemy target;
+        var s = SolarSetup(out target);
+        var def = GameData.Card("solar_strike");
+        // Converter discount applies on top of the 10 * 2^N combo price.
+        Assert.AreEqual(9.0, s.EffectiveCost(def), 1e-9);
+        double before = s.Energy;
+        Assert.IsTrue(s.TryDeploy("solar_strike", 3, 3));
+        Assert.AreEqual(before - 9.0, s.Energy, 1e-9);
+        Assert.AreEqual(9900.0, target.Hp, 1e-9);
+        Assert.AreEqual(1, s.SolarChain);
+
+        s.Slot("solar_strike").Cooldown = 0;
+        Assert.AreEqual(18.0, s.EffectiveCost(def), 1e-9);
+        Assert.IsTrue(s.TryDeploy("solar_strike", 3, 3));
+        Assert.AreEqual(9700.0, target.Hp, 1e-9);
+
+        s.Slot("solar_strike").Cooldown = 0;
+        Assert.AreEqual(36.0, s.EffectiveCost(def), 1e-9);
+        Assert.IsTrue(s.TryDeploy("solar_strike", 3, 3));
+        Assert.AreEqual(9400.0, target.Hp, 1e-9);
+
+        s.Slot("solar_strike").Cooldown = 0;
+        for (int i = 0; i < 311; i++) s.Update(0.05);
+        Assert.AreEqual(0, s.SolarChain);
+        Assert.AreEqual(9.0, s.EffectiveCost(def), 1e-9);
+    }
+
+    [Test]
+    public void CoreIsUniqueAndRequiresCompleteTwoByTwoFootprint()
+    {
+        var s = new CanonicalSimulation("plant", 2u);
+        s.Energy = 100000;
+        s.GrowRoots(3, 3, 20);
+        Assert.IsTrue(s.TryDeploy("sym_amp", 2, 1));
+        Assert.IsTrue(s.TryDeploy("sym_converter", 0, 1));
+        // A complete 2x2 footprint is required: one unrooted cell rejects it.
+        s.Cells[3, 2].Terrain = WebTerrain.Undefined;
+        var partial = s.CanPlay("sym_core", 3, 1);
+        Assert.IsFalse(partial.Ok);
+        Assert.IsTrue(partial.Reason.Contains("根系"));
+        s.Cells[3, 2].Terrain = WebTerrain.Root;
+        Assert.IsTrue(s.TryDeploy("sym_core", 3, 1));
+        s.Slot("sym_core").Cooldown = 0;
+        var second = s.CanPlay("sym_core", 5, 1);
+        Assert.IsFalse(second.Ok);
+        Assert.IsTrue(second.Reason.Contains("只能存在"));
+        Assert.IsFalse(s.TryDeploy("sprout", 3, 2)); // inside the 2x2 core footprint
+    }
+
+    [Test]
+    public void WaveOneAndTwoGoldenQueueAndPulses()
+    {
+        var s = new CanonicalSimulation("plant", 123u);
+        int bonus = s.EarlyStartWave();
+        Assert.AreEqual(36, bonus);
+        Assert.AreEqual(SimPhase.Wave, s.Phase);
+        Assert.AreEqual(2, s.SpawnQueue.Count);
+        Assert.AreEqual("crawler", s.SpawnQueue[0].Type);
+        Assert.AreEqual(3, s.SpawnQueue[0].Row);
+        Assert.AreEqual("biter", s.SpawnQueue[1].Type);
+        Assert.AreEqual(5, s.SpawnQueue[1].Row);
+        CollectionAssert.AreEqual(new[] { 1, 1, 0, 0, 0, 0, 0 }, s.SpawnBatches);
+
+        while (s.Enemies.Count == 0 && s.Time < 3) s.Update(0.05);
+        Assert.AreEqual(1, s.Enemies.Count);
+        Assert.AreEqual("crawler", s.Enemies[0].TypeId);
+        Assert.AreEqual(3, s.Enemies[0].Row);
+        Assert.AreEqual(152.0, s.Enemies[0].MaxHp, 1e-9);
+
+        s.Enemies[0].Hp = 0;
+        s.Update(0.05);
+        Assert.AreEqual(1, s.Enemies.Count);
+        Assert.AreEqual("biter", s.Enemies[0].TypeId);
+        Assert.AreEqual(5, s.Enemies[0].Row);
+        Assert.AreEqual(320.0, s.Enemies[0].MaxHp, 1e-9);
+
+        s.Enemies[0].Hp = 0;
+        s.Update(0.05);
+        Assert.AreEqual(SimPhase.Prep, s.Phase);
+        Assert.AreEqual(1, s.WaveIndex);
+        Assert.AreEqual(1, s.ClearedWave);
+        Assert.AreEqual(13.0, s.PrepRemaining, 1e-9);
+        Assert.AreEqual(3, s.Warehouse.Count);
+        int genes = 0, machines = 0;
+        foreach (var id in s.Warehouse)
+        {
+            if (GameData.Mod(id).Slot == "G") genes++;
+            if (GameData.Mod(id).Slot == "M") machines++;
+        }
+        Assert.GreaterOrEqual(genes, 1);
+        Assert.GreaterOrEqual(machines, 1);
+
+        s.EarlyStartWave();
+        Assert.AreEqual(4, s.SpawnQueue.Count);
+        Assert.AreEqual("crawler", s.SpawnQueue[0].Type);
+        Assert.AreEqual(6, s.SpawnQueue[0].Row);
+        Assert.AreEqual("biter", s.SpawnQueue[1].Type);
+        Assert.AreEqual(1, s.SpawnQueue[1].Row);
+        Assert.AreEqual("crawler", s.SpawnQueue[2].Type);
+        Assert.AreEqual(3, s.SpawnQueue[2].Row);
+        Assert.AreEqual("biter", s.SpawnQueue[3].Type);
+        Assert.AreEqual(5, s.SpawnQueue[3].Row);
+        CollectionAssert.AreEqual(new[] { 1, 1, 1, 1, 0, 0, 0 }, s.SpawnBatches);
+        while (s.Enemies.Count == 0 && s.Time < 5) s.Update(0.05);
+        Assert.AreEqual(158.0, s.Enemies[0].MaxHp, 1e-9);
+    }
+
+    [Test]
+    public void BoardGrowsAfterClearingWaveThreeAndSix()
+    {
+        var s = new CanonicalSimulation("plant", 9u);
+        s.Energy = 1000;
+        s.GrowRoots(3, 3, 20);
+        Assert.IsTrue(s.TryDeploy("sym_amp", 2, 1));
+        var u = s.UnitAtCell(2, 1);
+
+        s.WaveIndex = 2;
+        s.ClearedWave = 2;
+        s.Phase = SimPhase.Wave;
+        s.Update(0.05);
+        Assert.AreEqual(9, s.Rows);
+        Assert.AreEqual(3, u.Row);
+        Assert.AreEqual(2, u.Col);
+        Assert.AreEqual(3, s.WaveIndex);
+
+        s.Phase = SimPhase.Wave;
+        s.WaveIndex = 5;
+        s.ClearedWave = 5;
+        s.Update(0.05);
+        Assert.AreEqual(11, s.Rows);
+        Assert.AreEqual(4, u.Row);
+        Assert.AreEqual(3, u.Col);
+        Assert.AreEqual(SimPhase.Prep, s.Phase);
+    }
+}

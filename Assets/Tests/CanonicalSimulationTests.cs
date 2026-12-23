@@ -995,7 +995,7 @@ public sealed class CanonicalSimulationTests
         Assert.IsTrue(s.TryDeploy("curvature_amp", 2, 5));
         var curve = s.UnitAtCell(2, 5);
         Assert.AreEqual(0.1, s.EnergyPerSecond(), 1e-9);
-        Assert.AreEqual(9, s.CanPlay("emp_beacon", 3, 3).Cells.Count);
+        Assert.AreEqual(5, s.CanPlay("emp_beacon", 3, 3).Cells.Count);
         Assert.IsTrue(s.SetCurvatureDrain(curve.Id, 8));
         Assert.AreEqual(-7.9, s.EnergyPerSecond(), 1e-9);
         Assert.AreEqual(3.0, s.EffectiveCooldown(GameData.Card("observer")), 1e-9);

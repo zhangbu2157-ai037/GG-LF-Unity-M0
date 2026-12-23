@@ -138,6 +138,7 @@ namespace GeneGearSim.Canonical
     {
         public int Row, Col, Radius;
         public double ExpiresAt;
+        public readonly List<int> CellKeys = new List<int>();
     }
 
     public sealed class GraveyardRecord
@@ -199,6 +200,13 @@ namespace GeneGearSim.Canonical
             "overclock", "phase_anchor",
             "chaos_infinite_energy", "chaos_singularity_device", "chaos_curvature_collector",
             "chaos_singularity_activation", "chaos_emp_activation"
+        };
+        private static readonly string[][] EmpShapes =
+        {
+            new[] { "xox", "ooo", "xox" }, new[] { "xoo", "ooo", "oox" }, new[] { "ooo", "ooo", "ooo" },
+            new[] { "xxoxx", "xooox", "xooox", "xooox", "xxoxx" }, new[] { "xxoxx", "xooox", "ooooo", "xooox", "xxoxx" },
+            new[] { "xxoox", "xoooo", "ooooo", "oooox", "xooxx" }, new[] { "xooox", "xoooo", "ooooo", "oooox", "xooox" },
+            new[] { "xooox", "ooooo", "ooooo", "ooooo", "xooox" }, new[] { "xoooo", "ooooo", "ooooo", "ooooo", "oooox" }
         };
 
         public readonly string FactionId;
@@ -610,13 +618,35 @@ namespace GeneGearSim.Canonical
             }
             if (!InBounds(row, col, Rows, Cols)) return Fail("目标不在草坪上");
             int radius = Math.Max(0, (int)Math.Floor(def.SpellRadius));
-            if (def.Ability == "obs_emp") radius = ActiveCurvatureDrain() >= 9 ? 2 : 1;
             if (def.Ability == "chaos_singularity_activation" || def.Ability == "chaos_emp_activation")
                 radius = Math.Max(2, radius);
             var spellCells = new List<int[]>();
-            for (int dr = -radius; dr <= radius; dr++)
-                for (int dc = -radius; dc <= radius; dc++)
-                    if (InBounds(row + dr, col + dc, Rows, Cols)) spellCells.Add(new[] { row + dr, col + dc });
+            if (def.Ability == "obs_emp")
+            {
+                int level = Math.Min(9, (int)Math.Floor(ActiveCurvatureDrain()));
+                if (level >= 9)
+                {
+                    for (int dr = -2; dr <= 2; dr++)
+                        for (int dc = -2; dc <= 2; dc++)
+                            if (InBounds(row + dr, col + dc, Rows, Cols)) spellCells.Add(new[] { row + dr, col + dc });
+                }
+                else
+                {
+                    string[] shape = EmpShapes[level];
+                    int half = shape.Length / 2;
+                    for (int dr = -half; dr <= half; dr++)
+                        for (int dc = -half; dc <= half; dc++)
+                            if (shape[dr + half][dc + half] == 'o'
+                                && InBounds(row + dr, col + dc, Rows, Cols))
+                                spellCells.Add(new[] { row + dr, col + dc });
+                }
+            }
+            else
+            {
+                for (int dr = -radius; dr <= radius; dr++)
+                    for (int dc = -radius; dc <= radius; dc++)
+                        if (InBounds(row + dr, col + dc, Rows, Cols)) spellCells.Add(new[] { row + dr, col + dc });
+            }
             return new DeployVerdict { Ok = true, Def = def, Cost = cost, Cooldown = EffectiveCooldown(def), Cells = spellCells };
         }
 
@@ -803,11 +833,13 @@ namespace GeneGearSim.Canonical
                 int shockRadius = 0;
                 foreach (var cell in cells)
                     shockRadius = Math.Max(shockRadius, Math.Max(Math.Abs(cell[0] - row), Math.Abs(cell[1] - col)));
-                ShockFields.Add(new ShockField
+                var shock = new ShockField
                 {
                     Row = row, Col = col, Radius = shockRadius,
                     ExpiresAt = Time + (def.FieldTime > 0 ? def.FieldTime : 10)
-                });
+                };
+                foreach (var cell in cells) shock.CellKeys.Add(cell[0] * 100 + cell[1]);
+                ShockFields.Add(shock);
                 foreach (var unit in Units)
                 {
                     if (!unit.Alive) continue;
@@ -1130,9 +1162,11 @@ namespace GeneGearSim.Canonical
                 if (!scatter)
                     foreach (var field in ShockFields)
                     {
-                        if (Math.Abs(field.Row - unit.Row) > field.Radius
-                            || Math.Abs(field.Col - unit.Col) > field.Radius) continue;
-                        scatter = true; break;
+                        bool inField = field.CellKeys.Count > 0
+                            ? field.CellKeys.Contains(unit.Row * 100 + unit.Col)
+                            : Math.Abs(field.Row - unit.Row) <= field.Radius
+                                && Math.Abs(field.Col - unit.Col) <= field.Radius;
+                        if (inField) { scatter = true; break; }
                     }
                 unit.ObsHigh = high;
                 unit.ObsSpace = space;
@@ -3089,6 +3123,17 @@ namespace GeneGearSim.Canonical
             foreach (var corpse in Corpses) { corpse.Row += offset; corpse.Col += offset; }
             foreach (var acid in AcidCells) { acid.Row += offset; acid.Col += offset; }
             foreach (var lens in GravityLensFields) { lens.Row += offset; lens.Col += offset; }
+            foreach (var field in ObserverActivationFields) { field.Row += offset; field.Col += offset; }
+            foreach (var shock in ShockFields)
+            {
+                shock.Row += offset; shock.Col += offset;
+                for (int i = 0; i < shock.CellKeys.Count; i++)
+                {
+                    int key = shock.CellKeys[i];
+                    shock.CellKeys[i] = (key / 100 + offset) * 100 + key % 100 + offset;
+                }
+            }
+            foreach (var grave in Graveyard) { grave.Row += offset; grave.Col += offset; }
             PrionTotal = 0;
             for (int r = 0; r < Rows; r++) for (int c = 0; c < Cols; c++) if (Cells[r, c].Prion) PrionTotal++;
             return true;

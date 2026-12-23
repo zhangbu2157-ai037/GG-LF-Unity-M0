@@ -104,6 +104,11 @@ still drives unconverted protocols; the Web-rule engine lives in
    active curvature aura halves negative energy rates of other units within 2
    cells; active drain >=9 expands EMP targeting from 3x3 to 5x5 (elevated
    curvature drain is ignored under Infinite Energy).
+- **Exact EMP shape + field masks**: ported the nine Web `EMP_CURVATURE_SHAPES`
+   3×3→5×5 masks (cross at drain 0, stepped outlines, full 5×5 at >=9), not just
+   a radius toggle. Shock fields store the exact target cells for scatter-state
+   checks; board expansion shifts shock keys, activation fields, graveyards and
+   lens fields; SaveObservationField round-trips the field cell keys.
 - **Glyph token presentation**: generated a 35-cell transparent atlas from the
    Web `glyphIcon` / `enemyIcon` SVG bodies (all 27 card glyphs and 8 enemy
    types) into `Resources/Art/glyph_atlas.png`; the canonical view now draws
@@ -124,9 +129,8 @@ still drives unconverted protocols; the Web-rule engine lives in
 - Arkfall exact riders: progressive radiation rings at 0.25s cadence and
    accelerated rot cleanse, exact shield source caps and corruption/rot
    interaction edge cases.
-- Observer exact riders: spatial pull fields, full stance-driven spatial attack
-   envelopes and per-drain irregular EMP shapes (current implementation uses
-   the 3x3/5x5 threshold approximation).
+- Observer exact riders: spatial pull fields and full stance-driven spatial
+   attack envelopes.
 - Chaos original hidden progression, sandbox, art and full UI parity.
 
 ## Next order

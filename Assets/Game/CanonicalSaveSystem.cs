@@ -107,6 +107,7 @@ public sealed class SaveObservationField
 {
     public int row, col, radius;
     public double expiresAt;
+    public List<int> cells = new List<int>();
 }
 
 [Serializable]
@@ -284,7 +285,11 @@ public static class CanonicalSaveSystem
         foreach (var a in s.ObserverActivationFields)
             d.activationFields.Add(new SaveObservationField { row = a.Row, col = a.Col, expiresAt = a.ExpiresAt });
         foreach (var f in s.ShockFields)
-            d.shockFields.Add(new SaveObservationField { row = f.Row, col = f.Col, radius = f.Radius, expiresAt = f.ExpiresAt });
+        {
+            var savedField = new SaveObservationField { row = f.Row, col = f.Col, radius = f.Radius, expiresAt = f.ExpiresAt };
+            savedField.cells.AddRange(f.CellKeys);
+            d.shockFields.Add(savedField);
+        }
         foreach (var g in s.Graveyard) d.graveyard.Add(new SaveGraveyard { cardId = g.CardId, row = g.Row, col = g.Col });
         foreach (var q in s.SpawnQueue)
             d.spawnQueue.Add(new SaveSpawnEntry { type = q.Type, row = q.Row, elite = q.Elite });
@@ -451,7 +456,15 @@ public static class CanonicalSaveSystem
         s.ShockFields.Clear();
         if (d.shockFields != null)
             foreach (var f in d.shockFields)
-                s.ShockFields.Add(new ShockField { Row = f.row, Col = f.col, Radius = f.radius, ExpiresAt = f.expiresAt });
+            {
+                var shock = new ShockField { Row = f.row, Col = f.col, Radius = f.radius, ExpiresAt = f.expiresAt };
+                if (f.cells != null && f.cells.Count > 0) shock.CellKeys.AddRange(f.cells);
+                else
+                    for (int dr = -f.radius; dr <= f.radius; dr++)
+                        for (int dc = -f.radius; dc <= f.radius; dc++)
+                            shock.CellKeys.Add((f.row + dr) * 100 + f.col + dc);
+                s.ShockFields.Add(shock);
+            }
         s.Graveyard.Clear();
         if (d.graveyard != null)
             foreach (var g in d.graveyard) s.Graveyard.Add(new GraveyardRecord { CardId = g.cardId, Row = g.row, Col = g.col });

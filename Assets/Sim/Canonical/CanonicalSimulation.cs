@@ -69,6 +69,7 @@ namespace GeneGearSim.Canonical
         public EnemyDef Def;
         public double ColF;
         public int Row;
+        public double PosRow, DriftRow;
         public double Hp, MaxHp;
         public double Speed, Damage, Interval, AttackCooldown;
         public double CoreDmg;
@@ -1493,7 +1494,7 @@ namespace GeneGearSim.Canonical
             if (def == null) return null;
             var e = new CanonicalEnemy
             {
-                Id = NextEntityId++, TypeId = typeId, Def = def, Row = row, ColF = colF,
+                Id = NextEntityId++, TypeId = typeId, Def = def, Row = row, PosRow = row, ColF = colF,
                 Hp = hp >= 0 ? hp : JsRound(def.Hp * WaveHpMul),
                 MaxHp = hp >= 0 ? hp : JsRound(def.Hp * WaveHpMul),
                 Speed = def.Speed, Damage = def.Dmg * WaveDmgMul, Interval = def.Interval,
@@ -1941,6 +1942,7 @@ namespace GeneGearSim.Canonical
             if (space)
             {
                 e.ColF = Cols + 0.45;
+                e.PosRow = e.Row; e.DriftRow = 0;
                 if (e.EatLeft >= 0) { e.EatTarget = null; e.EatLeft = -1; }
                 return;
             }
@@ -1950,6 +1952,7 @@ namespace GeneGearSim.Canonical
                 if (Time - h.T > seconds + 0.9) continue;
                 e.Row = Math.Max(0, Math.Min(Rows - 1, h.Row));
                 e.ColF = h.ColF;
+                e.PosRow = e.Row; e.DriftRow = 0;
                 if (e.EatLeft >= 0) { e.EatTarget = null; e.EatLeft = -1; }
                 return;
             }
@@ -2439,6 +2442,28 @@ namespace GeneGearSim.Canonical
             StatInherited++;
         }
 
+        private void ApplyObserverDrift(CanonicalEnemy e, double step)
+        {
+            if (Math.Abs(e.DriftRow) > 1e-12) e.DriftRow *= Math.Exp(-6 * step);
+            if (!FactionHas("third") || e.Def.ControlImmune) return;
+            double acceleration = 0;
+            foreach (var u in Units)
+            {
+                if (!u.Alive || u.Ability != "obs_space" || !u.EnergyActive) continue;
+                bool inRange = u.ObsSpace
+                    ? Math.Abs(e.Row - u.Row) <= (u.Def.SpaceRowRadius > 0 ? u.Def.SpaceRowRadius : 2)
+                    : Math.Abs(e.Row - u.Row) <= (u.Def.AreaRadius > 0 ? u.Def.AreaRadius : 2)
+                        && Math.Abs(e.ColF - u.Col) <= (u.Def.AreaRadius > 0 ? u.Def.AreaRadius : 2);
+                if (!inRange) continue;
+                acceleration += (u.Row - e.PosRow) * (u.Def.Pull > 0 ? u.Def.Pull : .8) * 6;
+            }
+            if (Math.Abs(acceleration) < 1e-12) return;
+            e.DriftRow += acceleration * step;
+            if (Math.Abs(e.DriftRow) > 3) e.DriftRow = Math.Sign(e.DriftRow) * 3;
+            e.PosRow = Math.Max(0, Math.Min(Rows - 1, e.PosRow + e.DriftRow * step));
+            e.Row = (int)Math.Floor(e.PosRow + .5);
+        }
+
         private void UpdateEnemies(double step)
         {
             foreach (var e in Enemies)
@@ -2509,6 +2534,7 @@ namespace GeneGearSim.Canonical
                 }
                 int roundedCell = Math.Max(0, Math.Min(Cols - 1, (int)Math.Round(e.ColF)));
                 if (e.Def.RotFeast && Cells[e.Row, roundedCell].Prion) speed *= 1.3;
+                ApplyObserverDrift(e, step);
                 e.ColF -= speed * step;
                 if (e.ColF < SideLeakCol)
                 {
@@ -3267,7 +3293,7 @@ namespace GeneGearSim.Canonical
             Cells = next;
             Rows = Cols = newSize;
             foreach (var u in Units) { u.Row += offset; u.Col += offset; }
-            foreach (var e in Enemies) { e.Row += offset; e.ColF += offset; }
+            foreach (var e in Enemies) { e.Row += offset; e.PosRow += offset; e.ColF += offset; }
             foreach (var p in Projectiles) { p.Row += offset; p.RowF += offset; }
             foreach (var corpse in Corpses) { corpse.Row += offset; corpse.Col += offset; }
             foreach (var acid in AcidCells) { acid.Row += offset; acid.Col += offset; }

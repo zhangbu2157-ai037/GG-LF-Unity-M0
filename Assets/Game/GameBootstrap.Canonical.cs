@@ -401,8 +401,9 @@ public sealed partial class GameBootstrap
         foreach (var e in canon.Enemies)
         {
             if (!e.Alive) continue;
-            float ex = boardCx + (float)(e.ColF - e.Row) * cellW * 0.5f;
-            float ey = topY + (float)(e.Row + e.ColF + 1) * cellH * 0.5f - cellH * 0.5f;
+            float erow = (float)e.PosRow;
+            float ex = boardCx + (float)(e.ColF - erow) * cellW * 0.5f;
+            float ey = topY + (erow + (float)e.ColF + 1) * cellH * 0.5f - cellH * 0.5f;
             Color ec = e.Elite ? GglfUi.Chaos : new Color(.88f, .34f, .28f);
             float etoken = Mathf.Min(35f, cellH * .55f);
             float eglyph = etoken * .92f;

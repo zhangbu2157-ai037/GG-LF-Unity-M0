@@ -148,7 +148,12 @@ still drives unconverted protocols; the Web-rule engine lives in
    wave bonus), persists stats in the save, and records the per-faction best.
    The end overlay now shows score, best, kills/elites, inherited, leaks,
    mods installed, cleared rot and core instead of only wave/core.
-- Unity EditMode suite: 61 tests, all green (legacy + canonical).
+- **Spatial row drift**: enemies carry continuous `PosRow`/`DriftRow`; Spatial
+   Observer fields apply per-tick acceleration `(centerRow-posRow)*pull*6` in
+   its area/5-row band, exponential drag 6/s, drift cap 3 cells, and update the
+   integer lane with `floor(posRow+0.5)`; token drawing follows PosRow. PosRow
+   and drift round-trip in saves (with an old-save fallback to Row).
+- Unity EditMode suite: 62 tests, all green (legacy + canonical).
 - **Radiance trooper waves**: `ark_rad` now selects the nearest enemy in its
    circular range and spawns a wave anchored at cast time: starts radius 0.5,
    grows 2.0 cells/s to range, damage ticks every 0.25s and each enemy is hit
@@ -158,12 +163,12 @@ still drives unconverted protocols; the Web-rule engine lives in
 
 ## Not yet in canonical engine
 
-- Full enemy spatial drift / path re-routing; move orders use a destination
-   slide rather than the Web's cell-corner path animation.
+- Full acceleration fields for gravity controllers/lenses and path re-routing;
+   move orders use a destination slide rather than cell-corner path animation.
 - Arkfall exact riders: exact shield source caps and corruption/rot
    interaction edge cases.
-- Observer exact riders: spatial pull fields and full stance-driven spatial
-   attack envelopes.
+- Observer exact riders: full stance-driven spatial attack envelopes and
+   bilinear spatial-field sampling details.
 - Full Web profile system (multiple named 守备者 saves, energyCollected and
    other remaining score terms, corruption title cracks), sandbox, art and
    full UI parity.

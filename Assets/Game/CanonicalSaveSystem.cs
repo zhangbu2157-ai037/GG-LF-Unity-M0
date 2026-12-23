@@ -52,6 +52,8 @@ public sealed class SaveEnemyHistory
 public sealed class SaveEnemy
 {
     public int id, row;
+    public bool hasPosRow;
+    public double posRow, driftRow;
     public string typeId;
     public double colF, hp, maxHp, speed, damage, interval, attackCooldown, coreDmg;
     public bool elite, leaked, deathProcessed, forgedBirth;
@@ -249,7 +251,8 @@ public static class CanonicalSaveSystem
         {
             var se = new SaveEnemy
             {
-                id = e.Id, row = e.Row, typeId = e.TypeId, colF = e.ColF, hp = e.Hp, maxHp = e.MaxHp,
+                id = e.Id, row = e.Row, hasPosRow = true, posRow = e.PosRow, driftRow = e.DriftRow,
+                typeId = e.TypeId, colF = e.ColF, hp = e.Hp, maxHp = e.MaxHp,
                 speed = e.Speed, damage = e.Damage, interval = e.Interval, attackCooldown = e.AttackCooldown,
                 coreDmg = e.CoreDmg, elite = e.Elite, leaked = e.Leaked, deathProcessed = e.DeathProcessed,
                 forgedBirth = e.ForgedBirth, eatLeft = e.EatLeft,
@@ -405,7 +408,8 @@ public static class CanonicalSaveSystem
                 if (def == null) continue;
                 var e = new CanonicalEnemy
                 {
-                    Id = x.id, TypeId = x.typeId, Def = def, Row = x.row, ColF = x.colF,
+                    Id = x.id, TypeId = x.typeId, Def = def, Row = x.row,
+                    PosRow = x.hasPosRow ? x.posRow : x.row, DriftRow = x.driftRow, ColF = x.colF,
                     Hp = x.hp, MaxHp = x.maxHp, Speed = x.speed, Damage = x.damage,
                     Interval = x.interval, AttackCooldown = x.attackCooldown, CoreDmg = x.coreDmg,
                     Elite = x.elite, Leaked = x.leaked, DeathProcessed = x.deathProcessed,

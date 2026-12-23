@@ -1104,4 +1104,24 @@ public sealed class CanonicalSimulationTests
         s.StatVinesPurged = 7; s.Core = 10;
         Assert.AreEqual(413, s.Score);
     }
+
+    [Test]
+    public void SpatialObserverPullsEnemiesTowardItsRowContinuously()
+    {
+        var s = ThirdBoard();
+        Assert.IsTrue(s.TryDeploy("space_accumulator", 2, 2));
+        Assert.IsTrue(s.TryDeploy("protocol_tower", 2, 3));
+        Assert.IsTrue(s.TryDeploy("gravity_controller", 2, 4));
+        Assert.IsTrue(s.TryDeploy("overclock", 2, 5));
+        var spatial = s.UnitAtCell(2, 5);
+        Assert.IsTrue(spatial.ObsSpace);
+        var e = s.SpawnEnemyAt("crawler", 4, 4.0, 5000);
+        e.Speed = 0;
+        Assert.AreEqual(4.0, e.PosRow, 1e-9);
+        s.Update(0.05);
+        Assert.Less(e.PosRow, 4.0);
+        Assert.AreEqual(4, e.Row);
+        for (int i = 0; i < 60; i++) s.Update(0.05);
+        Assert.Less(e.PosRow, 2.5);
+    }
 }

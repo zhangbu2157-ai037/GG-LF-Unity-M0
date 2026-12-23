@@ -934,13 +934,15 @@ public sealed partial class GameBootstrap
         GUI.Label(new Rect(r.x + 32, r.y + 24, 560, 44), won ? "✓" : "✕", Colored(Sized(GglfUi.H1, 40), won ? GglfUi.Plant : GglfUi.Danger));
         GUI.Label(new Rect(r.x + 32, r.y + 74, 560, 16), won ? "SECTOR SECURED" : "SECTOR LOST", GglfUi.Small);
         GUI.Label(new Rect(r.x + 32, r.y + 94, 560, 38), won ? "草坪守住了" : "核心失守", GglfUi.H2);
-        GUI.Label(new Rect(r.x + 32, r.y + 142, 576, 100),
+        GUI.Label(new Rect(r.x + 32, r.y + 142, 576, 120),
             FactionNames[(int)mode] + " · 第 " + canon.ActiveWaveId + " 波 · 已清除 " + canon.ClearedWave
             + " 波\n得分 " + canon.Score + " · 最佳 " + Math.Max(TitleProgress.Best(canon.FactionId), canon.Score)
             + "\n击杀 " + canon.StatKills + "（精英 " + canon.StatElites + "） · 继承 " + canon.StatInherited
             + " · 漏怪 " + canon.StatLeaks
             + "\n安装改造 " + canon.StatModsInstalled + " · 清除灰腐 " + canon.StatPrionsCleared
-            + " · 核心 " + canon.Core.ToString("0") + "/" + canon.CoreMax.ToString("0"), GglfUi.Label);
+            + " · 核心 " + canon.Core.ToString("0") + "/" + canon.CoreMax.ToString("0")
+            + "\n能量收集 " + canon.StatEnergyCollected + " · 削弱 " + canon.StatWeakened
+            + " · 零件 " + canon.StatPartsCollected + " · 清藤 " + canon.StatVinesPurged, GglfUi.Label);
         var again = new Rect(r.x + 32, r.yMax - 66, 220, 44);
         GglfUi.Fill(again, GglfUi.Plant);
         if (GUI.Button(again, "再守一次  ↻", GglfUi.Primary)) StartCanonicalGame(mode);

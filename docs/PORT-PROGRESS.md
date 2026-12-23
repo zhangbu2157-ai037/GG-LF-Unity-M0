@@ -397,6 +397,9 @@ still drives unconverted protocols; the Web-rule engine lives in
    1920×1080 screenshot in the player: readable title/unit header, live enemy
    HP/cells, full right-side stats panel (after fixing initial header clip).
    The observation log/report detail is still not ported.
+- **End-screen score detail**: the terminal panel now also shows the tracked
+   score inputs for energy collected, weakened counter, collected parts and
+   vines purged, alongside the existing kill/elite/inherit/mod/rot/core lines.
 - Unity EditMode suite: 97 tests, all green (legacy + canonical).
 - **Latest player launch sanity**: rebuilt the native player with the
    mixed-tech instability, blocked-time hunger, immune-reality, rewind-charm

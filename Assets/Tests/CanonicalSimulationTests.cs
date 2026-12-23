@@ -1159,4 +1159,26 @@ public sealed class CanonicalSimulationTests
         Assert.IsTrue(s.Cells[3, 2].Prion);
         Assert.Greater(s.Cells[3, 1].PrionBlockUntil, s.Time);
     }
+
+    [Test]
+    public void CampaignSpawningCleansThroughAllTenWavesAndWins()
+    {
+        var s = new CanonicalSimulation("plant", 77u);
+        s.Energy = 1000000;
+        for (int w = 0; w < 10; w++)
+        {
+            Assert.IsTrue(s.StartWave());
+            int safety = 0;
+            while (s.Phase == SimPhase.Wave && safety < 20000)
+            {
+                foreach (var e in s.Enemies) if (e.Alive) e.Hp = 0;
+                s.Update(0.05);
+                safety++;
+            }
+            Assert.AreNotEqual(SimPhase.Wave, s.Phase, "wave " + (w + 1) + " did not finish");
+        }
+        Assert.AreEqual(SimPhase.Won, s.Phase);
+        Assert.AreEqual(10, s.ClearedWave);
+        Assert.AreEqual(11, s.Rows);
+    }
 }

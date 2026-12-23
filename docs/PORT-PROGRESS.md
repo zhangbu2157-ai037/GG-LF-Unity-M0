@@ -166,7 +166,11 @@ still drives unconverted protocols; the Web-rule engine lives in
    and clears its own cell; E>=2 pulses every 1.0s — E2 clears one rot cell in
    its 5x5 area, E3 clears all of the 3x3 then one more in the 5x5, E4 clears
    all of the 5x5. Purged cells get a 2s rot-block window.
-- Unity EditMode suite: 64 tests, all green (legacy + canonical).
+- **Full campaign spawn smoke**: a new EditMode test drives real `StartWave` /
+   spawn-pulse queues through all 10 campaign waves (killing spawned enemies
+   each tick), confirming all queues empty, wave completion advances, the board
+   reaches 11×11 and Phase becomes Won with ClearedWave 10.
+- Unity EditMode suite: 65 tests, all green (legacy + canonical).
 - **Radiance trooper waves**: `ark_rad` now selects the nearest enemy in its
    circular range and spawns a wave anchored at cast time: starts radius 0.5,
    grows 2.0 cells/s to range, damage ticks every 0.25s and each enemy is hit

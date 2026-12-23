@@ -427,6 +427,19 @@ public sealed partial class GameBootstrap
                 Color fill = cell.Prion ? new Color(.30f, .09f, .08f, .96f)
                     : root ? new Color(.065f, .20f, .13f, .96f) : new Color(.065f, .095f, .11f, .96f);
                 Color border = cell.Prion ? new Color(.58f, .23f, .20f) : root ? new Color(.23f, .48f, .31f) : GglfUi.Line;
+                bool lensCell = false, activationCell = false, shockCell = false;
+                foreach (var lens in canon.GravityLensFields)
+                    if (Math.Abs(r - lens.Row) <= 2 && Math.Abs(c - lens.Col) <= 2) { lensCell = true; break; }
+                foreach (var field in canon.ObserverActivationFields)
+                    if (Math.Abs(r - field.Row) <= 2 && Math.Abs(c - field.Col) <= 2) { activationCell = true; break; }
+                foreach (var field in canon.ShockFields)
+                    if (field.CellKeys.Count > 0
+                            ? field.CellKeys.Contains(r * 100 + c)
+                            : Math.Abs(r - field.Row) <= field.Radius && Math.Abs(c - field.Col) <= field.Radius)
+                    { shockCell = true; break; }
+                if (lensCell) fill = Color.Lerp(fill, new Color(.38f, .28f, .66f, 1f), .20f);
+                if (activationCell) fill = Color.Lerp(fill, new Color(.72f, .52f, .20f, 1f), .20f);
+                if (shockCell) fill = Color.Lerp(fill, new Color(.34f, .32f, .84f, 1f), .20f);
                 if (Event.current.type == EventType.Repaint && !paused && !showHelp
                     && rect.Contains(Event.current.mousePosition))
                 {

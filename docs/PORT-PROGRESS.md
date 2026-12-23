@@ -274,6 +274,10 @@ still drives unconverted protocols; the Web-rule engine lives in
 - **Board hover/selection feedback**: hovering a legal drawing-time diamond
    lightens its fill/border; the currently inspected unit gets an additional
    plant-green ring outside its token so the inspector target is obvious.
+- **Field overlays**: active gravity-lens 5×5 zones, observer activation
+   fields (5×5) and EMP shock-field cells now tint their diamonds (violet,
+   amber and blue-violet respectively) so the player can see active area
+   effects instead of only their numeric consequences.
 - Unity EditMode suite: 82 tests, all green (legacy + canonical).
 - **Mote/HUD player build check**: rebuilt and ran the current native player at
    1920×1080 after the mote, expansion-shift and drift changes. Build reported

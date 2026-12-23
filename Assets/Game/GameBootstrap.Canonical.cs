@@ -21,11 +21,12 @@ public sealed partial class GameBootstrap
         return p == SimPhase.Prep || p == SimPhase.Wave;
     }
 
-    private void StartCanonicalGame()
+    private void StartCanonicalGame(ProtocolMode startMode = ProtocolMode.Symbiosis)
     {
-        mode = ProtocolMode.Symbiosis;
+        mode = startMode;
         canonMode = true;
-        canon = new CanonicalSimulation("plant", (uint)(12345 + Environment.TickCount % 100000));
+        canon = new CanonicalSimulation(startMode == ProtocolMode.Ark ? "human" : "plant",
+            (uint)(12345 + Environment.TickCount % 100000));
         canonCardArmed = true;
         canonSelectedCard = canon.Cards.Count > 0 ? canon.Cards[0].DefId : "sym_amp";
         canonPendingMod = null;
@@ -34,7 +35,7 @@ public sealed partial class GameBootstrap
         selectedMod = -1; recallMode = false;
         if (modelRoot != null) modelRoot.SetActive(false);
         feed.Clear();
-        feed.Add("共生协议 · Canonical 规则：选卡后点击菱形格部署。右键取消预选。");
+        feed.Add(FactionNames[(int)mode] + " · Canonical 规则：选卡后点击菱形格部署。右键取消预选。");
     }
 
     private void HandleCanonicalShortcuts(Event e)
@@ -110,10 +111,11 @@ public sealed partial class GameBootstrap
     {
         GglfUi.Fill(new Rect(0, 0, W, 62), new Color(0.04f, 0.06f, 0.07f, 0.96f));
         GglfUi.Border(new Rect(0, 0, W, 62), GglfUi.Line);
-        GglfUi.Box(new Rect(14, 13, 36, 36), GglfUi.Panel, GglfUi.Plant);
-        GUI.Label(new Rect(14, 21, 36, 20), "GG", Center(GglfUi.Label, GglfUi.Plant));
+        Color factionColor = GglfUi.FactionColor((int)mode);
+        GglfUi.Box(new Rect(14, 13, 36, 36), GglfUi.Panel, factionColor);
+        GUI.Label(new Rect(14, 21, 36, 20), "GG", Center(GglfUi.Label, factionColor));
         GUI.Label(new Rect(60, 10, 240, 20), "LAWN FRAGMENTS", Bold(GglfUi.Label));
-        GUI.Label(new Rect(60, 32, 280, 16), "FIELD OPERATION / SYMBIOSIS ACCORD", GglfUi.Small);
+        GUI.Label(new Rect(60, 32, 280, 16), "FIELD OPERATION / " + FactionTags[(int)mode], GglfUi.Small);
         string rate = canon.EnergyPerSecond().ToString("+0.0;-0.0") + "/s";
         Resource(new Rect(330, 8, 170, 48), "能量 ENERGY", canon.Energy.ToString("0"), rate, GglfUi.Plant);
         Resource(new Rect(512, 8, 170, 48), "核心 CORE", canon.Core.ToString("0"), "/" + canon.CoreMax.ToString("0"), GglfUi.Chaos);
@@ -318,7 +320,7 @@ public sealed partial class GameBootstrap
         }
         y += 100f;
         GUI.Label(new Rect(rx + 12, y, rw - 24, 58),
-            "Symbiosis · Canonical 规则\n右键取消预选 · Space 暂停 · F 切速\nEnter 提前开战 · 1–6 选卡", GglfUi.Small);
+            FactionNames[(int)mode] + " · Canonical 规则\n右键取消预选 · Space 暂停 · F 切速\nEnter 提前开战 · 1–6 选卡", GglfUi.Small);
     }
 
     private void DrawCanonicalFeed(float W, float H)
@@ -353,11 +355,11 @@ public sealed partial class GameBootstrap
         GUI.Label(new Rect(r.x + 32, r.y + 74, 560, 16), won ? "SECTOR SECURED" : "SECTOR LOST", GglfUi.Small);
         GUI.Label(new Rect(r.x + 32, r.y + 94, 560, 38), won ? "草坪守住了" : "核心失守", GglfUi.H2);
         GUI.Label(new Rect(r.x + 32, r.y + 142, 576, 100),
-            "共生协议 · 第 " + canon.ActiveWaveId + " 波\n剩余核心 " + canon.Core.ToString("0") + " / " + canon.CoreMax.ToString("0")
+            FactionNames[(int)mode] + " · 第 " + canon.ActiveWaveId + " 波\n剩余核心 " + canon.Core.ToString("0") + " / " + canon.CoreMax.ToString("0")
             + "\n已清除 " + canon.ClearedWave + " 波 · 仓库零件 " + canon.Warehouse.Count, GglfUi.Label);
         var again = new Rect(r.x + 32, r.yMax - 66, 220, 44);
         GglfUi.Fill(again, GglfUi.Plant);
-        if (GUI.Button(again, "再守一次  ↻", GglfUi.Primary)) StartCanonicalGame();
+        if (GUI.Button(again, "再守一次  ↻", GglfUi.Primary)) StartCanonicalGame(mode);
         var change = new Rect(r.x + 268, r.yMax - 66, 220, 44);
         GglfUi.Box(change, GglfUi.Panel, GglfUi.Line);
         if (GUI.Button(change, "更换起点", GglfUi.Ghost)) onTitle = true;

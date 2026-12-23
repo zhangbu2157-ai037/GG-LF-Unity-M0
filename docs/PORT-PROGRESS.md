@@ -1,7 +1,7 @@
 # Native full-port progress
 
 This file tracks the canonical native rewrite. The legacy `Assets/Sim/Simulation.cs`
-still drives the current `GameBootstrap`; the Web-rule engine lives in
+still drives unconverted protocols; the Web-rule engine lives in
 `Assets/Sim/Canonical/CanonicalSimulation.cs` (namespace `GeneGearSim.Canonical`).
 
 ## Implemented (canonical engine)
@@ -30,23 +30,30 @@ still drives the current `GameBootstrap`; the Web-rule engine lives in
    corpses, selfgear rot, enemy inherit rolls/stat gains, inherited loot,
    reclaimer corpse salvage, quarantine eat shields, photoskin vulnerability,
    blindspore slow, rootdrill bonus vs inherited targets.
-- 19 new EditMode tests in `CanonicalSimulationTests` (32 total in project).
-- **Canonical in-game view for Symbiosis**: starting 共生协议 from the title now
-  uses `CanonicalSimulation` via `GameBootstrap.Canonical.cs` — diamond 7x7 board
-  that follows expansion, live energy rate, 12-card rail, warehouse/mod buttons,
-  optional corpse excision, inspector, early-start button, pause/help/end and
-  hotkeys. Other protocols still use the legacy M1 view; they are not converted yet.
+- **Arkfall foundation (canonical)**: all 12 Arkfall cards are deployable. Oil
+   well, energy amplifier E level, electric accelerator cooldown aura, E-scaled
+   regular/elite HP/damage/range/rate, guard shield aura with absorption and
+   4s-delay regeneration, artillery barrage + rot blocker, emergency heal,
+   infantry/sniper projectiles, rot-wall, radiation trooper area strike,
+   shield trooper ally shield grants, arc scatterer chain falloff.
+- **Canonical in-game view for Symbiosis and Arkfall**: starting either from the
+   title uses `CanonicalSimulation` via `GameBootstrap.Canonical.cs` — diamond
+   board following expansion, live energy rate, 12-card rail, warehouse/mod
+   buttons, corpse excision, inspector, early-start button, pause/help/end and
+   hotkeys. Observer and Chaos still use the legacy M1 view.
 
 ## Not yet in canonical engine
 
 - Mod Forger corpse/sample forging.
 - Bench and free redeploy; full enemy control/stun/spatial drift handling.
-- Arkfall, Observer, Chaos cards, endless counts, saves, sandbox, audio, UI swap.
-- Arkfall/Observer/Chaos still bind to the legacy M1 `Simulation` view.
+- Arkfall exact riders: +6 kill energy and pinned-target +35% faction bonus,
+   shield trooper damage transfer at E>=1, progressive radiation rings at
+   0.25s cadence and accelerated rot cleanse, shield source caps, exact
+   corruption/rot interactions.
+- Observer, Chaos, endless counts, saves, sandbox, audio, art and full UI parity.
 
 ## Next order
 
-1. Complete the remaining enemy mechanics and elite waves for a full 10-wave plant run.
-2. Move `GameBootstrap` to `CanonicalSimulation` (or an adapter), making the new
-   rules visible to the player.
-3. Port Arkfall, Observer, Chaos and the remaining UI screens.
+1. Port Observer (8 cards, observation network) then Chaos (5 cards + mixed rules).
+2. Complete remaining Arkfall riders and enemy/mod parity, including bench.
+3. Move the remaining screens to canonical, then saves/audio/art polish.

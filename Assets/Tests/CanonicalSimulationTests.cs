@@ -463,4 +463,107 @@ public sealed class CanonicalSimulationTests
         s.Update(0.05);
         Assert.Greater(rooter.Hp, 4920.0);
     }
+
+    private static CanonicalSimulation HumanBoard()
+    {
+        var s = new CanonicalSimulation("human", 31u);
+        s.Energy = 1000000;
+        return s;
+    }
+
+    [Test]
+    public void HumanEconomyAmpAndELevelScaling()
+    {
+        var s = HumanBoard();
+        Assert.AreEqual(0.1, s.EnergyPerSecond(), 1e-9);
+        Assert.AreEqual(0, s.ELevel);
+        Assert.IsTrue(s.TryDeploy("ark_oil", 2, 2));
+        Assert.AreEqual(5.1, s.EnergyPerSecond(), 1e-9);
+        Assert.IsTrue(s.TryDeploy("ark_accel", 4, 3));
+        Assert.AreEqual(4.0, s.EffectiveCooldown(GameData.Card("ark_infantry")), 1e-9);
+        Assert.IsTrue(s.TryDeploy("ark_amp", 5, 1));
+        Assert.AreEqual(1, s.ELevel);
+        Assert.IsTrue(s.TryDeploy("ark_infantry", 3, 0));
+        var u = s.UnitAtCell(3, 0);
+        Assert.AreEqual(1, u.Level);
+        Assert.AreEqual(450.0, u.MaxHp, 1e-9);
+        Assert.AreEqual(40.0, u.Damage, 1e-9);
+        Assert.AreEqual(1.6, u.Interval, 1e-9);
+        Assert.AreEqual(2.5, u.Range, 1e-9);
+        Assert.IsTrue(s.TryDeploy("ark_sniper", 3, 3));
+        var sniper = s.UnitAtCell(3, 3);
+        Assert.AreEqual(400.0, sniper.Damage, 1e-9);
+        Assert.AreEqual(6.666666666666667, sniper.Interval, 1e-9);
+        Assert.AreEqual(7.0, sniper.Range, 1e-9);
+    }
+
+    [Test]
+    public void GuardAuraShieldAbsorbsAndRegeneratesAfterFourSeconds()
+    {
+        var s = HumanBoard();
+        Assert.IsTrue(s.TryDeploy("ark_oil", 2, 2));
+        Assert.IsTrue(s.TryDeploy("ark_accel", 4, 3));
+        Assert.IsTrue(s.TryDeploy("ark_guard", 3, 2));
+        Assert.IsTrue(s.TryDeploy("ark_infantry", 1, 1));
+        var u = s.UnitAtCell(1, 1);
+        Assert.AreEqual(1000.0, u.ShieldMax, 1e-9);
+        Assert.AreEqual(1000.0, u.ShieldHp, 1e-9);
+        var e = s.SpawnEnemyAt("crawler", 1, 1.5, 1000);
+        e.Speed = 0;
+        s.Update(0.05);
+        Assert.AreEqual(300.0, u.Hp, 1e-9);
+        Assert.AreEqual(993.0, u.ShieldHp, 1e-9);
+        e.Hp = 0;
+        for (int i = 0; i < 90; i++) s.Update(0.05);
+        Assert.AreEqual(1000.0, u.ShieldHp, 1e-9);
+    }
+
+    [Test]
+    public void BarrageDamagesAndBlocksRotAndEmergencyHealRestoresRatio()
+    {
+        var s = HumanBoard();
+        Assert.IsTrue(s.TryDeploy("ark_oil", 2, 2));
+        Assert.IsTrue(s.TryDeploy("ark_accel", 4, 3));
+        Assert.IsTrue(s.TryDeploy("ark_guard", 3, 2));
+        Assert.IsTrue(s.TryDeploy("ark_infantry", 1, 1));
+        var u = s.UnitAtCell(1, 1);
+        u.Hp = 1;
+        Assert.IsTrue(s.TryDeploy("ark_heal", 1, 1));
+        Assert.AreEqual(181.0, u.Hp, 1e-9);
+        var target = s.SpawnEnemyAt("crawler", 2, 3.0, 10000);
+        s.Cells[2, 3].Prion = true;
+        s.PrionTotal++;
+        Assert.IsTrue(s.TryDeploy("ark_barrage", 2, 3));
+        Assert.AreEqual(9000.0, target.Hp, 1e-9);
+        Assert.IsFalse(s.Cells[2, 3].Prion);
+        Assert.Greater(s.Cells[2, 3].PrionBlockUntil, s.Time);
+    }
+
+    [Test]
+    public void HumanEliteStatsShieldGrantAndArcChain()
+    {
+        var s = HumanBoard();
+        Assert.IsTrue(s.TryDeploy("ark_oil", 2, 2));
+        Assert.IsTrue(s.TryDeploy("ark_accel", 4, 3));
+        Assert.IsTrue(s.TryDeploy("ark_amp", 5, 1));
+        Assert.IsTrue(s.TryDeploy("ark_guard", 3, 2));
+        Assert.IsTrue(s.TryDeploy("ark_rad", 3, 0));
+        var rad = s.UnitAtCell(3, 0);
+        Assert.AreEqual(1, rad.Level);
+        Assert.AreEqual(800.0, rad.MaxHp, 1e-9);
+        Assert.AreEqual(70.0, rad.Damage, 1e-9);
+        Assert.AreEqual(2.0, rad.Range, 1e-9);
+        Assert.AreEqual(2.0 / 1.05, rad.Interval, 1e-9);
+        Assert.IsTrue(s.TryDeploy("arc_scatterer", 1, 0));
+        Assert.IsTrue(s.TryDeploy("ark_shieldman", 1, 1));
+        var shield = s.UnitAtCell(1, 1);
+        Assert.AreEqual(7000.0, shield.MaxHp, 1e-9);
+        Assert.AreEqual(450.0, shield.Damage, 1e-9);
+        var a = s.SpawnEnemyAt("crawler", 1, 2.0, 1000); a.Speed = 0;
+        var b = s.SpawnEnemyAt("crawler", 1, 3.0, 1000); b.Speed = 0;
+        for (int i = 0; i < 10; i++) s.Update(0.05);
+        Assert.AreEqual(970.0, a.Hp, 1e-9);
+        Assert.AreEqual(982.0, b.Hp, 1e-9);
+        Assert.Greater(rad.ShieldHp, 1000.0);
+    }
 }

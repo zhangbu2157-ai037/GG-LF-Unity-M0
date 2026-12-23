@@ -1,6 +1,6 @@
-# GG-LF native Unity port — status audit (latest refresh, round 100)
+# GG-LF native Unity port — status audit (latest refresh, round 107)
 
-Head commit: `7d8c0e0` (plus this audit refresh). Target project:
+Head commit: `d069bb2` (plus this audit refresh). Target project:
 `D:\GG-LF-Unity\GG-LF-Unity-M0`. The objective is **not complete**; the goal
 remains active. This file records what can be relied on now and what is still
 missing, so the next iteration does not confuse "implemented approximation"
@@ -97,7 +97,12 @@ with "Web parity".
 
 ## Recommended next order
 
-1. Named multi-profile saves + per-profile records; corruption title visuals.
-2. Finish remaining Arkfall/Observer rule edges; unified acceleration field.
-3. Build a strategy/bot that actually clears wave 10, then add a regression test.
-4. Port codex sandbox/report and finish the missing UI art/overlays.
+1. Reconcile the remaining wave-clear timing delta (39 ticks on the formation
+   probe; first robot-replay boundary at 41.5s) and obtain a normal-economy
+   native win proof.
+2. Port the codex event log/report detail and browser-style codex art; exact
+   corruption-title SVG styling.
+3. Finish stance-driven spatial attack envelopes, corruption/rot edge cases,
+   and the remaining touch/UI/damage-FX polish.
+4. Add more automated parity probes (movement, codex, edge rules) and run a
+   verified human/release playthrough against Web.

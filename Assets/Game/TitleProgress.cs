@@ -1,46 +1,84 @@
+using System;
 using UnityEngine;
 
-// Persistent profile counters shown by the title flow. The Web game stores
-// per-faction wins/best/fails; the canonical port keeps the same keys for the
-// values it can currently record (wins and failed runs).
+// Persistent per-profile counters shown by the title flow. The Web game
+// stores per-save wins/best/fails; the canonical port namespaces the same
+// counters by fixed save slot. Slot 1 keeps the original unprefixed keys so
+// existing saves migrate without a copy step.
 public static class TitleProgress
 {
-    public static int Wins(string factionId)
+    public const string DefaultSlot = "slot1";
+    public static readonly string[] Slots = { "slot1", "slot2", "slot3" };
+
+    public static string CurrentSlot
     {
-        return PlayerPrefs.GetInt("gg_progress_wins_" + factionId, 0);
+        get
+        {
+            string slot = PlayerPrefs.GetString("gg_profile_current_slot", DefaultSlot);
+            return Array.IndexOf(Slots, slot) >= 0 ? slot : DefaultSlot;
+        }
     }
 
-    public static int Fails(string factionId)
+    public static void SetCurrentSlot(string slot)
     {
-        return PlayerPrefs.GetInt("gg_progress_fails_" + factionId, 0);
-    }
-
-    public static int Best(string factionId)
-    {
-        return PlayerPrefs.GetInt("gg_progress_best_" + factionId, 0);
-    }
-
-    public static void RecordBest(string factionId, int score)
-    {
-        if (score <= Best(factionId)) return;
-        PlayerPrefs.SetInt("gg_progress_best_" + factionId, score);
+        if (Array.IndexOf(Slots, slot) < 0) slot = DefaultSlot;
+        PlayerPrefs.SetString("gg_profile_current_slot", slot);
         PlayerPrefs.Save();
     }
 
-    public static void RecordWin(string factionId)
+    private static string Prefix(string slot)
     {
-        PlayerPrefs.SetInt("gg_progress_wins_" + factionId, Wins(factionId) + 1);
+        return string.IsNullOrEmpty(slot) || slot == DefaultSlot
+            ? "gg_progress_" : "gg_progress_" + slot + "_";
+    }
+
+    public static int Wins(string factionId) { return WinsFor(CurrentSlot, factionId); }
+    public static int Fails(string factionId) { return FailsFor(CurrentSlot, factionId); }
+    public static int Best(string factionId) { return BestFor(CurrentSlot, factionId); }
+
+    public static int WinsFor(string slot, string factionId)
+    {
+        return PlayerPrefs.GetInt(Prefix(slot) + "wins_" + factionId, 0);
+    }
+
+    public static int FailsFor(string slot, string factionId)
+    {
+        return PlayerPrefs.GetInt(Prefix(slot) + "fails_" + factionId, 0);
+    }
+
+    public static int BestFor(string slot, string factionId)
+    {
+        return PlayerPrefs.GetInt(Prefix(slot) + "best_" + factionId, 0);
+    }
+
+    public static void RecordBest(string factionId, int score) { RecordBestFor(CurrentSlot, factionId, score); }
+    public static void RecordWin(string factionId) { RecordWinFor(CurrentSlot, factionId); }
+    public static void RecordFail(string factionId) { RecordFailFor(CurrentSlot, factionId); }
+
+    public static void RecordBestFor(string slot, string factionId, int score)
+    {
+        if (score <= BestFor(slot, factionId)) return;
+        PlayerPrefs.SetInt(Prefix(slot) + "best_" + factionId, score);
         PlayerPrefs.Save();
     }
 
-    public static void RecordFail(string factionId)
+    public static void RecordWinFor(string slot, string factionId)
     {
-        PlayerPrefs.SetInt("gg_progress_fails_" + factionId, Fails(factionId) + 1);
+        PlayerPrefs.SetInt(Prefix(slot) + "wins_" + factionId, WinsFor(slot, factionId) + 1);
         PlayerPrefs.Save();
     }
 
-    public static bool ChaosUnlocked
+    public static void RecordFailFor(string slot, string factionId)
     {
-        get { return Wins("plant") >= 1 && Wins("human") >= 1 && Wins("third") >= 1; }
+        PlayerPrefs.SetInt(Prefix(slot) + "fails_" + factionId, FailsFor(slot, factionId) + 1);
+        PlayerPrefs.Save();
+    }
+
+    public static bool ChaosUnlocked { get { return ChaosUnlockedFor(CurrentSlot); } }
+
+    public static bool ChaosUnlockedFor(string slot)
+    {
+        return WinsFor(slot, "plant") >= 1 && WinsFor(slot, "human") >= 1
+            && WinsFor(slot, "third") >= 1;
     }
 }

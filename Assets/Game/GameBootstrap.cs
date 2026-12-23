@@ -287,6 +287,7 @@ public sealed partial class GameBootstrap : MonoBehaviour
     private void DrawTitle()
     {
         float W = UiWidth, H = UiHeight;
+        string currentSlot = TitleProgress.CurrentSlot;
         GglfUi.Fill(new Rect(0, 0, W, H), GglfUi.Bg);
         // header
         GglfUi.Box(new Rect(28, 22, 44, 44), GglfUi.Panel, GglfUi.Plant);
@@ -298,9 +299,25 @@ public sealed partial class GameBootstrap : MonoBehaviour
         GUI.Label(new Rect(W - 410, 22, 170, 16), "显示方向 / ROTATE", GglfUi.Small);
         string[] rots = { "0°", "↻90°", "180°", "↺90°" };
         for (int i = 0; i < 4; i++) Seg(new Rect(W - 410 + i * 46, 40, 42, 26), rots[i], i == 0);
-        GglfUi.Box(new Rect(W - 210, 22, 182, 48), GglfUi.Panel, GglfUi.Line);
-        GUI.Label(new Rect(W - 196, 28, 160, 16), "守备者档案 / SAVE", GglfUi.Small);
-        GUI.Label(new Rect(W - 196, 46, 160, 20), CanonicalSaveSystem.HasSave() ? "已登记 · 03 号草坪" : "未登记 · 03 号草坪", GglfUi.Label);
+        GglfUi.Box(new Rect(W - 210, 22, 182, 62), GglfUi.Panel, GglfUi.Line);
+        GUI.Label(new Rect(W - 196, 27, 160, 16), "守备者档案 / SAVE", GglfUi.Small);
+        GUI.Label(new Rect(W - 196, 43, 160, 20),
+            "守备者 " + currentSlot.Substring(currentSlot.Length - 1) + " · "
+            + (CanonicalSaveSystem.HasSave(currentSlot) ? "已登记" : "未登记"), GglfUi.Label);
+        for (int s = 0; s < TitleProgress.Slots.Length; s++)
+        {
+            var slotRect = new Rect(W - 196 + s * 57, 63, 52, 17);
+            bool activeSlot = currentSlot == TitleProgress.Slots[s];
+            GglfUi.Box(slotRect, activeSlot ? GglfUi.Panel2 : GglfUi.Panel,
+                activeSlot ? GglfUi.Plant : GglfUi.Line);
+            if (GUI.Button(slotRect, "0" + (s + 1), activeSlot ? GglfUi.Primary : GglfUi.Ghost))
+            {
+                TitleProgress.SetCurrentSlot(TitleProgress.Slots[s]);
+                currentSlot = TitleProgress.CurrentSlot;
+                if (titleMode == 3 && !TitleProgress.ChaosUnlocked) titleMode = 0;
+                GglfAudio.Play("select");
+            }
+        }
 
         // hero
         float hx = 48, hy = H * 0.17f;
@@ -328,7 +345,7 @@ public sealed partial class GameBootstrap : MonoBehaviour
         var helpRect = new Rect(hx + 266, hy + 452, 130, 50);
         GglfUi.Box(helpRect, GglfUi.Panel, GglfUi.Line);
         if (GUI.Button(helpRect, "玩法简报", GglfUi.Ghost)) showHelp = true;
-        if (CanonicalSaveSystem.HasSave())
+        if (CanonicalSaveSystem.HasSave(currentSlot))
         {
             var continueRect = new Rect(hx, hy + 514, 250, 38);
             GglfUi.Box(continueRect, GglfUi.Panel2, GglfUi.Plant);

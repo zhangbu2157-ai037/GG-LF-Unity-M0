@@ -1096,6 +1096,36 @@ public sealed class CanonicalSimulationTests
     }
 
     [Test]
+    public void ProfileSlotsKeepSeparateWinsAndCurrentSelection()
+    {
+        string oldSlot = TitleProgress.CurrentSlot;
+        string[] factions = { "plant", "human", "third", "chaos" };
+        int[] savedSlot2 = new int[4];
+        for (int i = 0; i < 4; i++)
+            savedSlot2[i] = PlayerPrefs.GetInt("gg_progress_slot2_wins_" + factions[i], 0);
+        try
+        {
+            int slot1PlantWins = TitleProgress.WinsFor("slot1", "plant");
+            for (int i = 0; i < 4; i++) PlayerPrefs.SetInt("gg_progress_slot2_wins_" + factions[i], 0);
+            TitleProgress.SetCurrentSlot("slot2");
+            Assert.AreEqual("slot2", TitleProgress.CurrentSlot);
+            TitleProgress.RecordWin("plant");
+            Assert.AreEqual(1, TitleProgress.WinsFor("slot2", "plant"));
+            Assert.AreEqual(1, TitleProgress.Wins("plant"));
+            Assert.AreEqual(slot1PlantWins, TitleProgress.WinsFor("slot1", "plant"));
+            Assert.IsFalse(TitleProgress.ChaosUnlockedFor("slot2"));
+            Assert.IsFalse(TitleProgress.ChaosUnlocked);
+        }
+        finally
+        {
+            TitleProgress.SetCurrentSlot(oldSlot);
+            for (int i = 0; i < 4; i++)
+                PlayerPrefs.SetInt("gg_progress_slot2_wins_" + factions[i], savedSlot2[i]);
+            PlayerPrefs.Save();
+        }
+    }
+
+    [Test]
     public void ScoreMatchesWebFormulaForTrackedCounters()
     {
         var s = new CanonicalSimulation("plant", 99u);

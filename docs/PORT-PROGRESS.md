@@ -162,6 +162,13 @@ still drives unconverted protocols; the Web-rule engine lives in
    recorded exactly once per run (including loaded terminal saves). Chaos is
    locked on the title until plant, human and third each have >=1 win, with a
    locked-card explanation; the canonical start guard still enforces it.
+- **Fixed three-profile saves**: title header now selects 01/02/03 save slots
+   (`gg_profile_current_slot`). Each slot has its own
+   `gglf_canonical_slotN.json`, slot-scoped win/fail/best counters and its own
+   Chaos unlock; slot 1 keeps the legacy unprefixed keys. Save/load/clear and
+   the continue button use the selected slot. Slots show 已登记/未登记 status.
+   Custom names, variable lawn numbers and Web's named profile registry are
+   still missing.
 - **Run statistics and best score**: tracks kills, elite kills, inherited mods,
    installed mods, parts collected, leaks, cleared rot cells, vine-purged rot,
    waves cleared and core; computes the Web score formula's currently tracked
@@ -198,7 +205,7 @@ still drives unconverted protocols; the Web-rule engine lives in
    and the native engine: both lose at wave 8 with cleared 7, kills 153,
    leaks 15, core 0 (native guard 10607 ticks vs Web 10741). This confirms that
    the bot's wave-8 loss is shared Web balance, not a Unity regression.
-- Unity EditMode suite: 66 tests, all green (legacy + canonical).
+- Unity EditMode suite: 67 tests, all green (legacy + canonical).
 - **Radiance trooper waves**: `ark_rad` now selects the nearest enemy in its
    circular range and spawns a wave anchored at cast time: starts radius 0.5,
    grows 2.0 cells/s to range, damage ticks every 0.25s and each enemy is hit

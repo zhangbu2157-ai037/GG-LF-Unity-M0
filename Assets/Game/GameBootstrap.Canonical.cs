@@ -45,7 +45,7 @@ public sealed partial class GameBootstrap
         canonLibraryTab = 0;
         canonRecallMode = false;
         canonBenchUnitId = -1;
-        CanonicalSaveSystem.Clear();
+        CanonicalSaveSystem.Clear(TitleProgress.CurrentSlot);
         canonSavedCleared = 0;
         canonSavedPhase = SimPhase.Prep;
         canonResultRecorded = false;
@@ -76,13 +76,13 @@ public sealed partial class GameBootstrap
         {
             canonSavedCleared = canon.ClearedWave;
             canonSavedPhase = canon.Phase;
-            CanonicalSaveSystem.Save(canon);
+            CanonicalSaveSystem.Save(canon, TitleProgress.CurrentSlot);
         }
     }
 
     private void LoadCanonicalSave()
     {
-        var loaded = CanonicalSaveSystem.Load();
+        var loaded = CanonicalSaveSystem.Load(TitleProgress.CurrentSlot);
         if (loaded == null)
         {
             feed.Add("存档读取失败，将从新对局开始。");

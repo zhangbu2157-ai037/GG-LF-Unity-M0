@@ -8,7 +8,7 @@ with "Web parity".
 
 ## Verified in this iteration
 
-- **Unity EditMode suite: 66/66 passing** (`TestResults.xml` from the last full
+- **Unity EditMode suite: 67/67 passing** (`TestResults.xml` from the last full
   run; see `docs/PORT-PROGRESS.md` for the feature-by-feature history).
 - **Native player build**: 0 compile errors; ran at 1920×1080; exit code 0.
   A combat screenshot showed: selected-unit detail card, 03 live hostiles,
@@ -53,10 +53,11 @@ with "Web parity".
 
 ## Known gaps (must not be called "near-indistinguishable" yet)
 
-1. **Profiles & corruption**: Web has named multiple 守备者 saves (separate
-   runs, records, scores), per-faction best/wave records and failure-driven
-   corruption cracks on the title glyphs. Native has only one save slot plus
-   global win/fail/best PlayerPrefs counters.
+1. **Profiles & corruption**: native now has three fixed independent save
+   slots (slot1/2/3) with scoped saves and win/fail/best counters (slot 1
+   preserves old keys). Still missing: Web's custom named 守备者 registry,
+   variable lawn numbers, per-save wave records and failure-driven corruption
+   cracks on the title glyphs.
 2. **Sandbox/codex**: Web's codex arena (`createSandbox`/`stepSandbox`) and its
    observation report/UI are not ported.
 3. **Movement / fields**: no step-corner path following or mid-walk rerouting;

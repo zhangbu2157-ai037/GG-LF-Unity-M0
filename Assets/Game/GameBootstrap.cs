@@ -14,6 +14,14 @@ public sealed class GameBootstrap : MonoBehaviour
 
     private void Start()
     {
+        if (Camera.main == null)
+        {
+            var camObj = new GameObject("Main Camera");
+            camObj.tag = "MainCamera";
+            var cam = camObj.AddComponent<Camera>();
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = Color.black;
+        }
         unlockedWave = PlayerPrefs.GetInt("gg_m0_unlocked", 1);
         sim = new Simulation(12345u);
     }
@@ -32,7 +40,7 @@ public sealed class GameBootstrap : MonoBehaviour
 
     private void OnGUI()
     {
-        GUI.Label(new Rect(10, 10, 700, 24),
+        GUI.Label(new Rect(10, 10, 900, 24),
             "基因齿轮 M0 共生闭环  波次 " + sim.Wave + "/" + Simulation.TotalWaves +
             "  能量 " + sim.Energy.ToString("0") + "  核心 " + sim.Core +
             "  改造零件 " + sim.Parts + "  解锁 " + unlockedWave);

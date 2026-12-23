@@ -249,4 +249,67 @@ public sealed class CanonicalSimulationTests
         Assert.AreEqual(3, u.Col);
         Assert.AreEqual(SimPhase.Prep, s.Phase);
     }
+
+    private static CanonicalSimulation RootedPlantBoard()
+    {
+        var s = new CanonicalSimulation("plant", 17u);
+        s.Energy = 100000;
+        s.GrowRoots(3, 3, 20);
+        return s;
+    }
+
+    [Test]
+    public void MultiShooterFiresAVolleyAtOneEnemy()
+    {
+        var s = RootedPlantBoard();
+        Assert.IsTrue(s.TryDeploy("sym_amp", 2, 1));
+        Assert.IsTrue(s.TryDeploy("sym_converter", 0, 1));
+        Assert.IsTrue(s.TryDeploy("sym_core", 3, 1));
+        Assert.IsTrue(s.TryDeploy("multi_shooter", 3, 4));
+        var u = s.UnitAtCell(3, 4);
+        Assert.AreEqual(0, u.SynergyLevel);
+        Assert.AreEqual(30.0, u.Damage, 1e-9);
+        var target = s.SpawnEnemyAt("crawler", 3, 5.5, 1000);
+        target.Speed = 0;
+        for (int i = 0; i < 20; i++) s.Update(0.05);
+        // Two heads at N=0; clean-root plant damage is x1.2 => 2 * 36.
+        Assert.AreEqual(928.0, target.Hp, 1e-9);
+    }
+
+    [Test]
+    public void ReclaimerCleansUpToTwoRotCellsEveryFourSeconds()
+    {
+        var s = RootedPlantBoard();
+        Assert.IsTrue(s.TryDeploy("sym_amp", 2, 1));
+        Assert.IsTrue(s.TryDeploy("sym_converter", 0, 1));
+        Assert.IsTrue(s.TryDeploy("spore_reclaimer", 3, 3));
+        int[] rs = { 3, 2, 4 };
+        int[] cs = { 4, 3, 2 };
+        for (int i = 0; i < 3; i++)
+        {
+            s.Cells[rs[i], cs[i]].Prion = true;
+            s.PrionTotal++;
+        }
+        for (int i = 0; i < 81; i++) s.Update(0.05);
+        Assert.AreEqual(1, s.PrionTotal);
+    }
+
+    [Test]
+    public void LatentDevourerSwallowsItsCellAndDoesNotBlock()
+    {
+        var s = RootedPlantBoard();
+        Assert.IsTrue(s.TryDeploy("sym_amp", 2, 1));
+        Assert.IsTrue(s.TryDeploy("sym_converter", 0, 1));
+        Assert.IsTrue(s.TryDeploy("devourer", 3, 4));
+        var u = s.UnitAtCell(3, 4);
+        Assert.AreEqual("sym_trap", u.Ability);
+        Assert.AreEqual(0, u.SynergyLevel);
+        var target = s.SpawnEnemyAt("crawler", 3, 4.2, 1000);
+        target.Speed = 0;
+        s.Update(0.05);
+        // Latent devourer is not a blocker: the enemy does not attack it.
+        Assert.AreEqual(1000.0, target.Hp, 1e-9);
+        for (int i = 0; i < 8; i++) s.Update(0.05);
+        Assert.AreEqual(640.0, target.Hp, 1e-9);
+    }
 }

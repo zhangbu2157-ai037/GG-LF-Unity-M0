@@ -10,8 +10,8 @@ public static class UnitModelFactory
     public static GameObject Build(CardId card, Pose pose) { return Build(Spec(card), pose); }
     public static GameObject Build(EnemyKind kind, Pose pose) { return Build(Spec(kind), pose); }
 
-    private struct Spec { public Color Main; public Color Accent; public int Kind; }
-    private static Spec Spec(CardId c)
+    private struct ModelSpec { public Color Main; public Color Accent; public int Kind; }
+    private static ModelSpec Spec(CardId c)
     {
         switch (c)
         {
@@ -31,16 +31,16 @@ public static class UnitModelFactory
             default: return S(0.5f,0.45f,0.7f, 0.9f,0.9f,1f, 2);
         }
     }
-    private static Spec Spec(EnemyKind k)
+    private static ModelSpec Spec(EnemyKind k)
     {
         if (k == EnemyKind.Prion) return S(0.55f,0.4f,0.35f, 0.8f,0.3f,0.3f, 3);
         if (k == EnemyKind.Virus) return S(0.5f,0.3f,0.55f, 0.9f,0.4f,0.9f, 3);
         return S(0.4f,0.38f,0.35f, 0.85f,0.65f,0.3f, 3);
     }
-    private static Spec S(float r,float g,float b,float r2,float g2,float b2,int kind)
-    { return new Spec{Main=new Color(r,g,b), Accent=new Color(r2,g2,b2), Kind=kind}; }
+    private static ModelSpec S(float r,float g,float b,float r2,float g2,float b2,int kind)
+    { return new ModelSpec{Main=new Color(r,g,b), Accent=new Color(r2,g2,b2), Kind=kind}; }
 
-    private static GameObject Build(Spec spec, Pose pose)
+    private static GameObject Build(ModelSpec spec, Pose pose)
     {
         var g = new GameObject("UnitModel");
         float lean = pose == Pose.Attack ? 18f : pose == Pose.Wounded ? -24f : 0f;

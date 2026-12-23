@@ -407,6 +407,42 @@ public sealed partial class GameBootstrap
         }
     }
 
+    private bool IsInSelectedAttackPreview(CanonicalUnit u, int r, int c)
+    {
+        if (u == null || !u.Alive) return false;
+        int dr = r - u.Row, dc = c - u.Col;
+        switch (u.Ability)
+        {
+            case "obs_gravity":
+                { int rad = (int)Math.Round(u.Def.GravityRadius > 0 ? u.Def.GravityRadius : 2);
+                  return Math.Abs(dr) <= rad && Math.Abs(dc) <= rad; }
+            case "obs_space":
+                { int rad = u.ObsSpace ? (int)(u.Def.SpaceRowRadius > 0 ? u.Def.SpaceRowRadius : 2)
+                    : (int)(u.Def.AreaRadius > 0 ? u.Def.AreaRadius : 2);
+                  return Math.Abs(dr) <= rad && (u.ObsSpace || Math.Abs(dc) <= rad); }
+            case "obs_ranger":
+                return u.ObsSpace ? dr * dr + dc * dc <= u.Range * u.Range
+                    : dr == 0 && dc > 0 && dc <= u.Range;
+            case "obs_freq":
+            case "obs_chrono":
+                return Math.Abs(dr) <= (u.ObsSpace ? 1 : 0) && dc > 0 && dc <= u.Range;
+            case "sym_multi":
+                { int n = Math.Min(8, Math.Max(0, u.SynergyLevel));
+                  return Math.Abs(dr) <= (n == 8 ? 2 : 1) && dc > 0 && dc <= u.Range; }
+            case "sym_trap":
+            case "ark_rad":
+            case "obs_phase":
+                return dr * dr + dc * dc <= u.Range * u.Range;
+            case "sym_shooter":
+            case "sym_reclaim":
+            case "ark_infantry":
+            case "ark_sniper":
+                return dr == 0 && dc > 0 && dc <= u.Range;
+            default:
+                return false;
+        }
+    }
+
     private void DrawCanonicalBoard(float W, float H)
     {
         TrackCanonicalCombatText();
@@ -440,6 +476,11 @@ public sealed partial class GameBootstrap
                 if (lensCell) fill = Color.Lerp(fill, new Color(.38f, .28f, .66f, 1f), .20f);
                 if (activationCell) fill = Color.Lerp(fill, new Color(.72f, .52f, .20f, 1f), .20f);
                 if (shockCell) fill = Color.Lerp(fill, new Color(.34f, .32f, .84f, 1f), .20f);
+                if (canonInspected != null && IsInSelectedAttackPreview(canonInspected, r, c))
+                {
+                    fill = Color.Lerp(fill, new Color(.38f, .30f, .12f, 1f), .16f);
+                    border = Color.Lerp(border, new Color(1f, .78f, .32f, 1f), .42f);
+                }
                 if (Event.current.type == EventType.Repaint && !paused && !showHelp
                     && rect.Contains(Event.current.mousePosition))
                 {

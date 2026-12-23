@@ -283,6 +283,12 @@ still drives unconverted protocols; the Web-rule engine lives in
    and shock fields. The three overlapping violet/amber/blue-violet tints were
    visible over the diamond board without breaking tokens, card rail, HUD or
    the hostile-signals panel.
+- **Selected-unit range preview**: while inspecting a unit, cells in its
+   approximate attack envelope are tinted amber with a stronger border — lane
+   shooters forward, radiance/trap/phase circles, multi-shooter row bands,
+   spatial area/space row band, ranger circle in space, etc. Non-attacking
+   buildings are not tinted. This is a display approximation of the live
+   envelopes, not the full Web range-outline renderer.
 - Unity EditMode suite: 82 tests, all green (legacy + canonical).
 - **Mote/HUD player build check**: rebuilt and ran the current native player at
    1920×1080 after the mote, expansion-shift and drift changes. Build reported

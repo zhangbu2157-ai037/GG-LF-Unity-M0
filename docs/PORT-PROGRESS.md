@@ -249,6 +249,11 @@ still drives unconverted protocols; the Web-rule engine lives in
    momentum; control-immune enemies are pinned to zero as in Web. Added a
    stunned/immune regression test.
 - Unity EditMode suite: 76 tests, all green (legacy + canonical).
+- **Mote/HUD player build check**: rebuilt and ran the current native player at
+   1920×1080 after the mote, expansion-shift and drift changes. Build reported
+   0 errors; the captured game frame showed the glowing ✦ energy mote on the
+   board, Biter/Crawler tokens, two-column card rail, wave banner and HOSTILE
+   SIGNALS panel; player exited 0.
 - **Title progress build check**: rebuilt the native player after profile
    names, wave records and corruption overlays. In a 1920×1080 title capture
    (test failures 3/5/1/0 restored afterward), the four seat glyphs showed

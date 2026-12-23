@@ -182,6 +182,12 @@ still drives unconverted protocols; the Web-rule engine lives in
    and retargeting. A queued head whose target died retargets to the next
    candidate instead of fizzling; queued heads are cancelled if the shooter
    leaves the field (e.g. benched) instead of firing from the bench.
+- **Differential combat probe**: added
+   `Tools/Parity/web_multi_formation_probe.mjs` (+ README). The same
+   full-root formation (7 walls + 35 multi-shooters) was run on the Web engine
+   and the native engine: both lose at wave 8 with cleared 7, kills 153,
+   leaks 15, core 0 (native guard 10607 ticks vs Web 10741). This confirms that
+   the bot's wave-8 loss is shared Web balance, not a Unity regression.
 - Unity EditMode suite: 66 tests, all green (legacy + canonical).
 - **Radiance trooper waves**: `ark_rad` now selects the nearest enemy in its
    circular range and spawns a wave anchored at cast time: starts radius 0.5,

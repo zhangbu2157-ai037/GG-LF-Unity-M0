@@ -217,6 +217,11 @@ still drives unconverted protocols; the Web-rule engine lives in
 - **Per-profile wave records**: the highest wave reached in prep/wave now
    persists as `gg_progress[_slotN_]waves_<faction>` and never decreases. The
    title faction cards append 最远 N 波; records are scoped per profile.
+- **Failure-corrupted title glyphs**: the big 草坪碎片 title is now four
+   separately drawn seat glyphs. Each seat's failure count (clamped 0..5)
+   darkens its glyph toward red and overlays up to five procedural crack
+   strokes; at 5/5 the glyph is fully reddened. This is an approximation of the
+   Web SVG crack art, not the original crack texture set.
 - Unity EditMode suite: 70 tests, all green (legacy + canonical).
 - **Radiance trooper waves**: `ark_rad` now selects the nearest enemy in its
    circular range and spawns a wave anchored at cast time: starts radius 0.5,

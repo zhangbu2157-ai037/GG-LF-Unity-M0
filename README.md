@@ -19,8 +19,8 @@ runs, procedural audio, glyph atlas, two-column card grid, inspector, HUD,
 projectiles and damage floaters. The last verified EditMode run was
 **70/70 passing**. A player build was run at 1920×1080 and exited 0.
 
-Remaining work is listed in the status audit: custom-named profile registry
-and corruption title, codex sandbox, corner-path movement and unified acceleration
+Remaining work is listed in the status audit: name-collision rules and exact
+corruption-title art, codex sandbox, corner-path movement and unified acceleration
 fields, some Arkfall/Observer edge rules, more combat/UI art and an automated
 real-combat clear proof.
 

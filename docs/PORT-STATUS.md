@@ -55,9 +55,10 @@ with "Web parity".
 
 1. **Profiles & corruption**: native now has three fixed independent save
    slots (slot1/2/3) with scoped saves, editable per-slot names and
-   win/fail/best/wave counters (slot 1 preserves old keys). Still missing:
-   unique name validation, variable lawn numbers and failure-driven corruption
-   cracks on the title glyphs.
+   win/fail/best/wave counters (slot 1 preserves old keys) plus a procedural
+   failure-corruption tint/crack overlay on the four title glyphs. Still
+   missing: unique name validation, variable lawn numbers, and the exact Web
+   SVG crack texture art / corruption stage styling.
 2. **Sandbox/codex**: Web's codex arena (`createSandbox`/`stepSandbox`) and its
    observation report/UI are not ported.
 3. **Movement / fields**: no step-corner path following or mid-walk rerouting;

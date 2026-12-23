@@ -286,6 +286,28 @@ public sealed partial class GameBootstrap : MonoBehaviour
         }
     }
 
+    private void DrawTitleCorruptionCrack(float x, float y, int level)
+    {
+        for (int k = 0; k < level; k++)
+        {
+            float sx = x + 12f + k * 13f, sy = y + 8f + (k % 3) * 9f;
+            for (int j = 0; j < 26; j++)
+            {
+                float t = j / 25f;
+                float px = sx + t * 22f + Mathf.Sin(t * 9f + k * 1.7f) * 4f;
+                float py = sy + t * 62f;
+                GglfUi.Fill(new Rect(px, py, 3f, 3.5f), new Color(.96f, .22f, .16f, .70f));
+            }
+            float bx = x + 34f + k * 7f, by = y + 30f + k * 7f;
+            for (int j = 0; j < 16; j++)
+            {
+                float t = j / 15f;
+                GglfUi.Fill(new Rect(bx + t * 24f, by + t * 28f, 2.5f, 3f),
+                    new Color(.96f, .22f, .16f, .58f));
+            }
+        }
+    }
+
     private void DrawTitle()
     {
         float W = UiWidth, H = UiHeight;
@@ -332,7 +354,19 @@ public sealed partial class GameBootstrap : MonoBehaviour
         float hx = 48, hy = H * 0.17f;
         GUI.Label(new Rect(hx, hy, 420, 20), "— 草坪碎片 · 第 03 号观测区", Colored(GglfUi.DimS, GglfUi.Plant));
         GUI.Label(new Rect(hx, hy + 26, 460, 44), "基因齿轮", Sized(GglfUi.H2, 34));
-        GUI.Label(new Rect(hx, hy + 68, 480, 220), "草坪\n碎片", Sized(GglfUi.H1, 84));
+        string[] titleChars = { "草", "坪", "碎", "片" };
+        string[] titleSeats = { "plant", "human", "third", "chaos" };
+        for (int i = 0; i < 4; i++)
+        {
+            int fails = Mathf.Min(5, TitleProgress.FailsFor(currentSlot, titleSeats[i]));
+            Color glyphColor = fails >= 5 ? Color.Lerp(GglfUi.Text, GglfUi.Danger, .62f)
+                : Color.Lerp(GglfUi.Text, GglfUi.Danger, fails * .05f);
+            float gx = hx + (i % 2) * 84f;
+            float gy = hy + 68f + (i / 2) * 92f;
+            GUI.Label(new Rect(gx, gy, 88f, 90f), titleChars[i],
+                Colored(Sized(GglfUi.H1, 84), glyphColor));
+            if (fails > 0) DrawTitleCorruptionCrack(gx, gy, fails);
+        }
         GUI.Label(new Rect(hx, hy + 300, 460, 22), "GENEGEAR : LAWN FRAGMENTS", Colored(GglfUi.Label, GglfUi.Dim));
         GUI.Label(new Rect(hx, hy + 328, 470, 72),
             "方舟坠毁后的第七个周期，灰腐从被改造的生态中苏醒。\n你是最后一批回到 03 号草坪的守备者，把基因与机械嵌进残存单位。\n替这颗星球守住最后一层播种权——但每一次改造，都会成为病毒的战利品。", GglfUi.DimS);

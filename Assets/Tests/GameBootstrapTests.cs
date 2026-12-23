@@ -40,7 +40,7 @@ public sealed class GameBootstrapTests
             var camera = go.GetComponentInChildren<Camera>();
             Assert.IsNotNull(camera, "IMGUI needs a camera to clear the backbuffer every frame");
             Assert.AreEqual(CameraClearFlags.SolidColor, camera.clearFlags);
-            Assert.AreEqual(0, camera.cullingMask);
+            Assert.AreEqual(-1, camera.cullingMask);
         }
         finally
         {

@@ -57,7 +57,9 @@ public sealed class GameBootstrap : MonoBehaviour
         var cam = camObj.AddComponent<Camera>();
         cam.clearFlags = CameraClearFlags.SolidColor;
         cam.backgroundColor = new Color(0.027f, 0.039f, 0.043f, 1f);
-        cam.cullingMask = 0;
+        // Keep the default layer visible: the M1 runtime unit models are
+        // rendered by this camera behind the IMGUI board.
+        cam.cullingMask = -1;
         cam.depth = -100f;
         cam.allowHDR = false;
         if (FindAnyObjectByType<AudioListener>() == null) camObj.AddComponent<AudioListener>();

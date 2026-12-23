@@ -821,4 +821,59 @@ public sealed class CanonicalSimulationTests
         s.Update(0.05);
         Assert.AreEqual(0, s.Warehouse.Count);
     }
+
+    [Test]
+    public void EmpBeaconCreatesScatterFieldAndHastesFriendlyUnits()
+    {
+        var s = ThirdBoard();
+        Assert.IsTrue(s.TryDeploy("space_accumulator", 2, 2));
+        Assert.IsTrue(s.TryDeploy("protocol_tower", 2, 3));
+        Assert.IsTrue(s.TryDeploy("observer", 2, 4));
+        var observer = s.UnitAtCell(2, 4);
+        Assert.IsFalse(observer.ObsScatter);
+        Assert.IsTrue(s.TryDeploy("emp_beacon", 2, 5));
+        Assert.AreEqual(1, s.ShockFields.Count);
+        s.Update(0.05);
+        Assert.IsTrue(observer.ObsScatter);
+        Assert.Greater(observer.HasteTimer, 9.5);
+        Assert.AreEqual(1.0, observer.HasteBonus, 1e-9);
+    }
+
+    [Test]
+    public void TemporalObserverRevivesFallenAllyAtHalfHp()
+    {
+        var s = ThirdBoard();
+        Assert.IsTrue(s.TryDeploy("space_accumulator", 0, 0));
+        Assert.IsTrue(s.TryDeploy("protocol_tower", 0, 1));
+        Assert.IsTrue(s.TryDeploy("gravity_controller", 0, 2));
+        Assert.IsTrue(s.TryDeploy("curvature_amp", 0, 3));
+        Assert.IsTrue(s.TryDeploy("chrono_anchor", 3, 0));
+        s.Graveyard.Add(new GraveyardRecord { CardId = "observer", Row = 3, Col = 3 });
+        for (int i = 0; i < 8; i++) s.Update(0.05);
+        var revived = s.UnitAtCell(3, 3);
+        Assert.IsNotNull(revived);
+        Assert.AreEqual("observer", revived.CardId);
+        Assert.AreEqual(150.0, revived.Hp, 1e-9);
+        Assert.AreEqual(0, s.Graveyard.Count);
+    }
+
+    [Test]
+    public void TemporalObserverRewindsEnemyAlongItsHistory()
+    {
+        var s = ThirdBoard();
+        Assert.IsTrue(s.TryDeploy("space_accumulator", 0, 0));
+        Assert.IsTrue(s.TryDeploy("protocol_tower", 0, 1));
+        Assert.IsTrue(s.TryDeploy("gravity_controller", 0, 2));
+        Assert.IsTrue(s.TryDeploy("curvature_amp", 0, 3));
+        Assert.IsTrue(s.TryDeploy("chrono_anchor", 3, 0));
+        var chrono = s.UnitAtCell(3, 0);
+        chrono.Cooldown = 10;
+        var e = s.SpawnEnemyAt("crawler", 3, 5.0, 1000);
+        for (int i = 0; i < 40; i++) s.Update(0.05);
+        Assert.Less(e.ColF, 4.0);
+        chrono.Cooldown = 0;
+        s.Update(0.05);
+        Assert.Greater(e.ColF, 4.9);
+        Assert.AreEqual(999.0, e.Hp, 1e-9);
+    }
 }

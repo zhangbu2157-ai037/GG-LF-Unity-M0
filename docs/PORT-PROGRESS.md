@@ -72,7 +72,13 @@ still drives unconverted protocols; the Web-rule engine lives in
    nearest mod-bearing corpse in 2.5 cells for one random unused mod (tracked
    as forged, does not drop loot), otherwise forges one eligible normal enemy
    within 1 cell once (`forgedBirth`), respecting 1/2 inheritance capacity.
-- Unity EditMode suite: 48 tests, all green (legacy + canonical).
+- **Observer stance/rewind follow-up**: EMP now creates a 10s shock field
+   (scatter source) and +100% haste for 10s; enemy position history is sampled
+   every 0.75s (cap 12, crowded cap 5); Temporal Observer now rewinds targets to
+   their earliest in-window snapshot (or to the lane gate in space stance), and
+   with no target revives the newest eligible graveyard ally at half HP (full HP
+   in high-energy stance), clearing mods and using the nearest free column.
+- Unity EditMode suite: 51 tests, all green (legacy + canonical).
 
 ## Not yet in canonical engine
 
@@ -81,15 +87,14 @@ still drives unconverted protocols; the Web-rule engine lives in
    shield trooper damage transfer at E>=1, progressive radiation rings at
    0.25s cadence and accelerated rot cleanse, shield source caps, exact
    corruption/rot interactions.
-- Observer exact riders: EMP shock fields, scatter from EMP, spatial observer
-   projected phase/pull fields, temporal observer rewind and graveyard revival,
-   curvature amp drain slider and ally energy discount, full stance-driven
-   spatial attack envelopes.
+- Observer exact riders: spatial observer projected phase/pull fields, full
+   stance-driven spatial attack envelopes, EMP radius from curvature drain,
+   curvature amp drain slider and allied energy discount.
 - Chaos original hidden/save progression; saves, sandbox, audio, art and full
    UI parity.
 
 ## Next order
 
-1. Complete Observer stances/EMP fields/chrono revival and curvature slider.
-2. Complete remaining Observer/Arkfall riders and enemy birth-mod inheritance.
+1. Complete Observer spatial fields and curvature slider, then Arkfall riders.
+2. Add save/load and original progression; then remaining simulation parity.
 3. Move runner/save/sandbox screens to canonical, then audio, art and polish.

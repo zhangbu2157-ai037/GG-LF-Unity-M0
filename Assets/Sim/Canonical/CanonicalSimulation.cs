@@ -52,6 +52,7 @@ namespace GeneGearSim.Canonical
         public bool ObsHigh, ObsSpace, ObsScatter;
         public double PhaseTimer, HighDecayTimer;
         public double EmpActivationTimer;
+        public double HasteTimer, HasteBonus;
         public bool EnergyActive = true;
         public double CurveDrain;
         public int SynergyLevel;
@@ -84,6 +85,8 @@ namespace GeneGearSim.Canonical
         public double DamageDebuffTimer, DamageDebuff;
         public double StunTimer;
         public double MarkTimer, MarkAmount;
+        public double HistoryTimer;
+        public readonly List<EnemyHistory> History = new List<EnemyHistory>();
         public readonly List<string> ForgedMods = new List<string>();
         public bool Alive { get { return Hp > 0 && !Leaked; } }
     }
@@ -129,6 +132,24 @@ namespace GeneGearSim.Canonical
     {
         public int Row, Col;
         public double ExpiresAt, NextTick;
+    }
+
+    public sealed class ShockField
+    {
+        public int Row, Col, Radius;
+        public double ExpiresAt;
+    }
+
+    public sealed class GraveyardRecord
+    {
+        public string CardId = "";
+        public int Row, Col;
+    }
+
+    public sealed class EnemyHistory
+    {
+        public double T, ColF;
+        public int Row;
     }
 
     public sealed class ObserverActivationField
@@ -206,6 +227,8 @@ namespace GeneGearSim.Canonical
         public int BenchCap = 5;
         public readonly List<GravityLensField> GravityLensFields = new List<GravityLensField>();
         public readonly List<ObserverActivationField> ObserverActivationFields = new List<ObserverActivationField>();
+        public readonly List<ShockField> ShockFields = new List<ShockField>();
+        public readonly List<GraveyardRecord> Graveyard = new List<GraveyardRecord>();
         private double obsBeamClock = 0.25;
         public readonly List<string> Warehouse = new List<string>();
         public int WarehouseCap = 30;
@@ -727,6 +750,25 @@ namespace GeneGearSim.Canonical
                     DamageEnemy(e, def.Damage > 0 ? def.Damage : 100);
                     e.StunTimer = Math.Max(e.StunTimer, def.Stun > 0 ? def.Stun : 5);
                 }
+                int shockRadius = 0;
+                foreach (var cell in cells)
+                    shockRadius = Math.Max(shockRadius, Math.Max(Math.Abs(cell[0] - row), Math.Abs(cell[1] - col)));
+                ShockFields.Add(new ShockField
+                {
+                    Row = row, Col = col, Radius = shockRadius,
+                    ExpiresAt = Time + (def.FieldTime > 0 ? def.FieldTime : 10)
+                });
+                foreach (var unit in Units)
+                {
+                    if (!unit.Alive) continue;
+                    bool inArea = false;
+                    foreach (var cell in cells)
+                        if (unit.Row <= cell[0] && cell[0] < unit.Row + unit.Size
+                            && unit.Col <= cell[1] && cell[1] < unit.Col + unit.Size) { inArea = true; break; }
+                    if (!inArea) continue;
+                    unit.HasteTimer = Math.Max(unit.HasteTimer, 10);
+                    unit.HasteBonus = Math.Max(unit.HasteBonus, 1);
+                }
             }
             else if (def.Ability == "obs_lens")
             {
@@ -1009,6 +1051,8 @@ namespace GeneGearSim.Canonical
             }
             for (int i = ObserverActivationFields.Count - 1; i >= 0; i--)
                 if (ObserverActivationFields[i].ExpiresAt <= Time) ObserverActivationFields.RemoveAt(i);
+            for (int i = ShockFields.Count - 1; i >= 0; i--)
+                if (ShockFields[i].ExpiresAt <= Time) ShockFields.RemoveAt(i);
             foreach (var unit in Units)
             {
                 if (!unit.Alive) continue;
@@ -1030,6 +1074,13 @@ namespace GeneGearSim.Canonical
                     if (Math.Abs(field.Row - unit.Row) > 2 || Math.Abs(field.Col - unit.Col) > 2) continue;
                     high = true; space = true; scatter = true; break;
                 }
+                if (!scatter)
+                    foreach (var field in ShockFields)
+                    {
+                        if (Math.Abs(field.Row - unit.Row) > field.Radius
+                            || Math.Abs(field.Col - unit.Col) > field.Radius) continue;
+                        scatter = true; break;
+                    }
                 unit.ObsHigh = high;
                 unit.ObsSpace = space;
                 unit.ObsScatter = scatter;
@@ -1342,6 +1393,7 @@ namespace GeneGearSim.Canonical
                 u.BonusCooldown = Math.Max(0, u.BonusCooldown - step);
                 u.SuppressTimer = Math.Max(0, u.SuppressTimer - step);
                 u.EmpActivationTimer = Math.Max(0, u.EmpActivationTimer - step);
+                u.HasteTimer = Math.Max(0, u.HasteTimer - step);
                 if (u.Stability < OverloadThreshold && u.Hp > u.MaxHp * 0.10)
                     u.Hp = Math.Max(u.MaxHp * 0.10, u.Hp - u.MaxHp * 0.10 * step);
                 if (u.Regen > 0) u.Hp = Math.Min(u.MaxHp, u.Hp + u.Regen * step);
@@ -1576,13 +1628,20 @@ namespace GeneGearSim.Canonical
                     u.Cooldown -= step;
                     if (u.Cooldown > 0) continue;
                     var targets = ObsTargets(u, false, u.ObsSpace ? 1 : 0, true);
-                    if (targets.Count == 0) { u.Cooldown = 0.2; continue; }
+                    if (targets.Count == 0)
+                    {
+                        if (TryReviveFromGraveyard(u, u.ObsHigh))
+                            u.Cooldown = ObsAttackDelay(u, true, 0.5);
+                        continue;
+                    }
                     u.Cooldown = ObsAttackDelay(u, true, 0.5);
                     foreach (var e in targets)
                     {
                         if (!e.Alive) continue;
                         DamageEnemy(e, 1);
                         if (u.ObsHigh && e.Alive) DamageEnemy(e, e.Hp * 0.1);
+                        if (e.Alive && !e.Def.ControlImmune)
+                            TemporalWarpEnemy(e, u.ObsSpace, u.Def.RewindTime > 0 ? u.Def.RewindTime : 5);
                     }
                 }
                 else if (u.Ability == "obs_space")
@@ -1607,6 +1666,81 @@ namespace GeneGearSim.Canonical
                     else u.HighDecayTimer = u.Def.HighDecayInterval > 0 ? u.Def.HighDecayInterval : 1;
                 }
             }
+        }
+
+        private void TemporalWarpEnemy(CanonicalEnemy e, bool space, double seconds)
+        {
+            if (e.Def.ControlImmune) return;
+            if (space)
+            {
+                e.ColF = Cols + 0.45;
+                if (e.EatLeft >= 0) { e.EatTarget = null; e.EatLeft = -1; }
+                return;
+            }
+            for (int i = 0; i < e.History.Count; i++)
+            {
+                var h = e.History[i];
+                if (Time - h.T > seconds + 0.9) continue;
+                e.Row = Math.Max(0, Math.Min(Rows - 1, h.Row));
+                e.ColF = h.ColF;
+                if (e.EatLeft >= 0) { e.EatTarget = null; e.EatLeft = -1; }
+                return;
+            }
+        }
+
+        private bool TryReviveFromGraveyard(CanonicalUnit observer, bool fullHp)
+        {
+            int rowRadius = observer.ObsSpace ? 1 : 0;
+            var candidates = new List<GraveyardRecord>();
+            for (int i = Graveyard.Count - 1; i >= 0; i--)
+            {
+                var record = Graveyard[i];
+                if (Math.Abs(record.Row - observer.Row) > rowRadius) continue;
+                if (record.Col <= observer.Col + 0.02 || record.Col > observer.Col + observer.Range) continue;
+                candidates.Add(record);
+            }
+            if (candidates.Count == 0) return false;
+            var pick = candidates[Math.Min(candidates.Count - 1, (int)(NextRand() * candidates.Count))];
+            var def = GameData.Card(pick.CardId);
+            if (def == null) { Graveyard.Remove(pick); return false; }
+            int size = Math.Max(1, (int)Math.Round(def.Footprint));
+            var columns = new List<int>();
+            for (int col = 0; col < Cols; col++)
+            {
+                bool free = true;
+                for (int dr = 0; dr < size && free; dr++)
+                    for (int dc = 0; dc < size; dc++)
+                    {
+                        int r = pick.Row + dr, c = col + dc;
+                        if (!InBounds(r, c, Rows, Cols) || UnitAtCell(r, c) != null) { free = false; break; }
+                        foreach (var e in Enemies)
+                            if (e.Alive && e.Row == r && Math.Abs(e.ColF - c) <= 0.85) { free = false; break; }
+                        if (!free) break;
+                    }
+                if (free) columns.Add(col);
+            }
+            if (columns.Count == 0) return false;
+            int chosen = pick.Col;
+            if (!columns.Contains(chosen))
+            {
+                chosen = columns[0];
+                foreach (var candidate in columns)
+                    if (Math.Abs(candidate - pick.Col) < Math.Abs(chosen - pick.Col)) chosen = candidate;
+            }
+            Graveyard.Remove(pick);
+            var unit = new CanonicalUnit
+            {
+                Id = NextEntityId++, CardId = def.Id, Def = def, Ability = def.Ability,
+                Row = pick.Row, Col = chosen, Size = size, Hp = 1, MaxHp = def.Hp,
+                Damage = def.Dmg, Interval = def.Interval, Range = def.Range,
+                LastDamagedAt = Time, Cooldown = 0.35,
+                EnergyActive = !(EnergyBrownout && (def.EnergyPerSecond < 0 || def.Ability == "obs_curvature"))
+            };
+            Units.Add(unit);
+            RefreshPlantSynergy();
+            unit.Hp = Math.Max(1, Math.Round(unit.MaxHp * (fullHp ? 1.0 : 0.5)));
+            unit.Cooldown = Math.Min(1.0, unit.Def.Interval > 0 ? unit.Def.Interval : 1.0);
+            return true;
         }
 
         private List<CanonicalEnemy> ObsTargets(CanonicalUnit u, bool circular, int rowRadius, bool all)
@@ -1659,7 +1793,9 @@ namespace GeneGearSim.Canonical
 
         private static double AttackDelay(CanonicalUnit u)
         {
-            return u.Interval * (u.SuppressTimer > 0 ? 1.2 : 1.0);
+            double delay = u.Interval * (u.SuppressTimer > 0 ? 1.2 : 1.0);
+            if (u.HasteTimer > 0) delay /= 1 + u.HasteBonus;
+            return Math.Max(0.08, delay);
         }
 
         private CanonicalEnemy FindForwardTarget(CanonicalUnit u, int row, double range)
@@ -2102,6 +2238,18 @@ namespace GeneGearSim.Canonical
         private void UpdateEnemyPassives(CanonicalEnemy e, double step)
         {
             var def = e.Def;
+            if (FactionHas("third"))
+            {
+                e.HistoryTimer -= step;
+                if (e.HistoryTimer <= 0)
+                {
+                    bool crowded = Enemies.Count > 700;
+                    e.HistoryTimer += crowded ? 1.2 : 0.75;
+                    e.History.Add(new EnemyHistory { T = Time, Row = e.Row, ColF = e.ColF });
+                    int cap = crowded ? 5 : 12;
+                    while (e.History.Count > cap) e.History.RemoveAt(0);
+                }
+            }
             if (e.SlowTimer > 0)
             {
                 e.SlowTimer = Math.Max(0, e.SlowTimer - step);
@@ -2595,6 +2743,11 @@ namespace GeneGearSim.Canonical
                     for (int r = 0; r < Rows; r++)
                         for (int c = 0; c < Cols; c++)
                             if (Cells[r, c].VineOwner == dead.Id.ToString()) Cells[r, c].VineOwner = null;
+                    if (FactionHas("third"))
+                    {
+                        Graveyard.Add(new GraveyardRecord { CardId = dead.CardId, Row = dead.Row, Col = dead.Col });
+                        if (Graveyard.Count > 48) Graveyard.RemoveAt(0);
+                    }
                     Units.RemoveAt(i);
                 }
             RefreshPlantSynergy();

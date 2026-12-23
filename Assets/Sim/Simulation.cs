@@ -26,7 +26,7 @@ namespace GeneGearSim
     public sealed class Enemy
     {
         public EnemyKind Kind; public double X; public int Row;
-        public double Hp, MaxHp, Speed, Dmg, Interval, AttackLeft, Mass;
+        public double Hp, MaxHp, Speed, Dmg, Interval, AttackLeft, Mass, Regen;
         public int CoreDmg; public List<string> Inherited = new List<string>();
         public double EatLeft = -1; public Unit EatTarget;
         public bool Alive { get { return Hp > 0; } }
@@ -68,6 +68,9 @@ namespace GeneGearSim
         public bool Apply(Command cmd)
         {
             if (Phase != Phase.Playing) return false;
+            // Commands belong to exactly one simulation tick. Rejecting stale or
+            // future commands is what makes CommandLog a deterministic replay.
+            if (cmd.Tick != Tick) return false;
             bool ok = cmd.ModIndex >= 0 ? Equip(cmd) : Deploy(cmd);
             if (ok) CommandLog.Add(cmd);
             return ok;
@@ -76,6 +79,7 @@ namespace GeneGearSim
         private bool Deploy(Command cmd)
         {
             if (cmd.Col < 0 || cmd.Col >= Cols || cmd.Row < 0 || cmd.Row >= Rows) return false;
+            if (!Enum.IsDefined(typeof(CardId), cmd.Card)) return false;
             if (Energy < Cost(cmd.Card) || CardCooldown[cmd.Card] > 0) return false;
             if (cmd.Card == CardId.PurgeSpore)
             {
@@ -108,6 +112,31 @@ namespace GeneGearSim
             Parts--; u.Stability = (u.ModG != null && u.ModM != null) ? 30 : 65;
             if (u.ModM == "隔离装甲") { u.MaxHp *= 1.6; u.Hp *= 1.6; }
             return true;
+        }
+
+        private void Inherit(Enemy e, string mod)
+        {
+            if (string.IsNullOrEmpty(mod) || e.Inherited.Contains(mod)) return;
+            int capacity = e.Kind == EnemyKind.GearHost ? 2 : e.Kind == EnemyKind.Virus ? 1 : 0;
+            if (e.Inherited.Count >= capacity) return;
+            e.Inherited.Add(mod);
+
+            // Every inherited gear makes the host permanently stronger. The
+            // specific effect mirrors the gear the unit carried (see README).
+            double oldMaxHp = e.MaxHp;
+            e.MaxHp = oldMaxHp * 1.18;
+            e.Hp = Math.Min(e.MaxHp, e.Hp + oldMaxHp * .18);
+            e.Dmg *= 1.12;
+            e.Speed *= 1.045;
+            if (mod == "光合皮肤") e.Regen += 3;
+            else if (mod == "神经加速") e.Interval = Math.Max(.4, e.Interval * .65);
+            else if (mod == "隔离装甲")
+            {
+                double before = e.MaxHp;
+                e.MaxHp *= 1.4;
+                e.Hp = Math.Min(e.MaxHp, e.Hp + before * .4);
+            }
+            // 自复制齿轮 has no immediate stat bonus; it spreads grey on death.
         }
 
         private void Spawn()
@@ -178,9 +207,14 @@ namespace GeneGearSim
                     if (e.EatTarget == null || !e.EatTarget.Alive) e.EatLeft = -1;
                     else if (e.EatLeft <= 0)
                     {
-                        if (e.EatTarget.ModG != null) e.Inherited.Add(e.EatTarget.ModG);
-                        if (e.Kind == EnemyKind.GearHost && e.EatTarget.ModM != null) e.Inherited.Add(e.EatTarget.ModM);
-                        e.EatTarget.Hp = 0; e.EatLeft = -1; e.Hp = Math.Min(e.MaxHp, e.Hp + 80);
+                        var victim = e.EatTarget;
+                        if (e.Kind == EnemyKind.GearHost)
+                        {
+                            Inherit(e, victim.ModG);
+                            Inherit(e, victim.ModM);
+                        }
+                        else if (e.Kind == EnemyKind.Virus) Inherit(e, victim.ModG);
+                        victim.Hp = 0; e.EatLeft = -1; e.Hp = Math.Min(e.MaxHp, e.Hp + 80);
                     }
                     continue;
                 }
@@ -192,7 +226,7 @@ namespace GeneGearSim
                     if (e.AttackLeft <= 0) { blocker.Hp -= e.Dmg; e.AttackLeft = e.Interval; }
                 }
                 else e.X -= e.Speed * Dt;
-                if (e.X < 0) { Core -= e.CoreDmg; e.Hp = 0; }
+                if (e.X < 0) { Core = Math.Max(0, Core - e.CoreDmg); e.Hp = 0; }
             }
 
             // Regen / overload burn / grey burn
@@ -204,15 +238,19 @@ namespace GeneGearSim
                 if (u.Stability <= 30 && u.Hp > u.MaxHp * .10) u.Hp = Math.Max(u.MaxHp * .10, u.Hp - u.MaxHp * .10 * Dt);
             }
 
-            // Deaths: prion leaves grey
+            // Inherited 光合皮肤 keeps regenerating while the host is alive.
             foreach (var e in Enemies)
-                if (!e.Alive && e.Kind == EnemyKind.Prion)
-                {
-                    int cell = (int)Math.Floor(e.X);
-                    if (cell >= 0 && cell < Cols) Grey[cell, e.Row] = true;
-                    e.Kind = EnemyKind.Virus; // mark processed without extra state
-                    e.X = -99;
-                }
+                if (e.Alive && e.Regen > 0) e.Hp = Math.Min(e.MaxHp, e.Hp + e.Regen * Dt);
+
+            // Deaths: prion leaves one grey cell; an inherited self-gear
+            // scatters up to three (the death cell first, then neighbours).
+            foreach (var e in Enemies)
+            {
+                if (e.Alive) continue;
+                int cell = (int)Math.Floor(e.X);
+                if (e.Kind == EnemyKind.Prion) { if (cell >= 0 && cell < Cols) Grey[cell, e.Row] = true; }
+                else if (e.Inherited.Contains("自复制齿轮")) SpreadGrey(cell, e.Row, 3);
+            }
             Enemies.RemoveAll(e => !e.Alive);
             Units.RemoveAll(u => !u.Alive);
 
@@ -225,13 +263,107 @@ namespace GeneGearSim
             }
         }
 
+        private void SpreadGrey(int centerCol, int centerRow, int count)
+        {
+            if (centerCol < 0 || centerCol >= Cols || centerRow < 0 || centerRow >= Rows) return;
+            int placed = 0;
+            if (!Grey[centerCol, centerRow]) { Grey[centerCol, centerRow] = true; placed++; }
+            for (int dc = -1; dc <= 1 && placed < count; dc++)
+                for (int dr = -1; dr <= 1 && placed < count; dr++)
+                {
+                    if (dc == 0 && dr == 0) continue;
+                    int c = centerCol + dc, r = centerRow + dr;
+                    if (c < 0 || c >= Cols || r < 0 || r >= Rows || Grey[c, r]) continue;
+                    Grey[c, r] = true; placed++;
+                }
+        }
+
+        // Re-runs a recorded command log at the ticks it was accepted on. The
+        // returned simulation must be byte-for-byte equivalent (same hash) to
+        // the original run at the same tick.
+        public static Simulation Replay(uint seed, IList<Command> commands, int maxTicks = 200000)
+        {
+            if (commands == null) throw new ArgumentNullException("commands");
+            var sim = new Simulation(seed);
+            int i = 0;
+            while (sim.Phase == Phase.Playing && sim.Tick < maxTicks)
+            {
+                while (i < commands.Count && commands[i].Tick == sim.Tick)
+                {
+                    if (!sim.Apply(commands[i]))
+                        throw new InvalidOperationException("Replay rejected command at tick " + sim.Tick);
+                    i++;
+                }
+                if (i < commands.Count && commands[i].Tick < sim.Tick)
+                    throw new InvalidOperationException("Replay command log is out of order at tick " + sim.Tick);
+                sim.Step();
+            }
+            return sim;
+        }
+
         public string StateHash()
         {
-            long h = Tick * 1000003L + Wave * 1009 + Core * 101 + Parts;
-            h += (long)(Energy * 100);
-            foreach (var u in Units) h += (long)(u.Hp * 10) + u.Col * 31 + u.Row * 7;
-            foreach (var e in Enemies) h += (long)(e.Hp * 10 + e.X * 100) + e.Row * 13;
-            return h.ToString();
+            // FNV-1a over every state field (including RNG, timers, grey,
+            // cooldowns and inherited gear) so an omitted field cannot make a
+            // broken replay look deterministic.
+            ulong h = 14695981039346656037UL;
+            Mix(ref h, (ulong)Tick);
+            Mix(ref h, (ulong)Wave);
+            Mix(ref h, (ulong)Parts);
+            Mix(ref h, (ulong)Core);
+            Mix(ref h, (ulong)Phase);
+            MixDouble(ref h, Energy);
+            Mix(ref h, rng);
+            Mix(ref h, (ulong)spawnLeft);
+            MixDouble(ref h, spawnTimer);
+            MixDouble(ref h, waveTimer);
+            foreach (CardId c in Enum.GetValues(typeof(CardId))) MixDouble(ref h, CardCooldown[c]);
+            for (int c = 0; c < Cols; c++)
+                for (int r = 0; r < Rows; r++) Mix(ref h, Grey[c, r] ? 1UL : 0UL);
+            Mix(ref h, (ulong)Units.Count);
+            foreach (var u in Units)
+            {
+                Mix(ref h, (ulong)u.Card); Mix(ref h, (ulong)u.Col); Mix(ref h, (ulong)u.Row);
+                MixDouble(ref h, u.Hp); MixDouble(ref h, u.MaxHp); MixDouble(ref h, u.CooldownLeft);
+                MixString(ref h, u.ModG); MixString(ref h, u.ModM); Mix(ref h, (ulong)u.Stability);
+            }
+            Mix(ref h, (ulong)Enemies.Count);
+            foreach (var e in Enemies)
+            {
+                Mix(ref h, (ulong)e.Kind); MixDouble(ref h, e.X); Mix(ref h, (ulong)e.Row);
+                MixDouble(ref h, e.Hp); MixDouble(ref h, e.MaxHp); MixDouble(ref h, e.Speed);
+                MixDouble(ref h, e.Dmg); MixDouble(ref h, e.Interval); MixDouble(ref h, e.AttackLeft);
+                MixDouble(ref h, e.Mass); Mix(ref h, (ulong)e.CoreDmg); MixDouble(ref h, e.Regen);
+                MixDouble(ref h, e.EatLeft);
+                Mix(ref h, (ulong)e.Inherited.Count);
+                foreach (var mod in e.Inherited) MixString(ref h, mod);
+                int target = -1;
+                if (e.EatTarget != null)
+                    for (int i = 0; i < Units.Count; i++)
+                        if (ReferenceEquals(Units[i], e.EatTarget)) { target = i; break; }
+                Mix(ref h, (ulong)(target + 1));
+            }
+            return h.ToString("x16");
+        }
+
+        private static void Mix(ref ulong h, ulong value)
+        {
+            unchecked
+            {
+                for (int i = 0; i < 8; i++) { h ^= (byte)(value >> (i * 8)); h *= 1099511628211UL; }
+            }
+        }
+
+        private static void MixDouble(ref ulong h, double value)
+        {
+            Mix(ref h, (ulong)BitConverter.DoubleToInt64Bits(value));
+        }
+
+        private static void MixString(ref ulong h, string value)
+        {
+            if (value == null) { Mix(ref h, ulong.MaxValue); return; }
+            Mix(ref h, (ulong)value.Length + 1UL);
+            foreach (char ch in value) Mix(ref h, ch);
         }
     }
 }

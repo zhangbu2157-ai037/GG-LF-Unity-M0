@@ -1181,4 +1181,22 @@ public sealed class CanonicalSimulationTests
         Assert.AreEqual(10, s.ClearedWave);
         Assert.AreEqual(11, s.Rows);
     }
+
+    [Test]
+    public void DeadMultiHeadRetargetsToNextAvailableEnemy()
+    {
+        var s = RootedPlantBoard();
+        Assert.IsTrue(s.TryDeploy("sym_amp", 2, 1));
+        Assert.IsTrue(s.TryDeploy("sym_converter", 0, 1));
+        Assert.IsTrue(s.TryDeploy("sym_core", 3, 1));
+        Assert.IsTrue(s.TryDeploy("multi_shooter", 3, 4));
+        var u = s.UnitAtCell(3, 4);
+        u.Cooldown = 999;
+        var dead = s.SpawnEnemyAt("crawler", 3, 5.5, 1000);
+        var alive = s.SpawnEnemyAt("crawler", 3, 6.0, 1000);
+        dead.Speed = 0; alive.Speed = 0; dead.Hp = 0;
+        s.PendingShots.Add(new PendingShot { Unit = u, Target = dead, Delay = 0, Damage = 36 });
+        for (int i = 0; i < 20; i++) s.Update(0.05);
+        Assert.AreEqual(964.0, alive.Hp, 1e-9);
+    }
 }

@@ -2134,23 +2134,8 @@ namespace GeneGearSim.Canonical
         {
             int n = Math.Max(0, Math.Min(8, u.SynergyLevel));
             int heads = 2 + (int)Math.Round(n / 2.0, MidpointRounding.AwayFromZero) + (n == 8 ? 1 : 0);
-            int halfRows = n == 8 ? 2 : 1;
-            var candidates = new List<CanonicalEnemy>();
-            foreach (var e in Enemies)
-            {
-                if (!e.Alive) continue;
-                if (Math.Abs(e.Row - u.Row) > halfRows) continue;
-                double gap = e.ColF - (u.Col + 0.5);
-                if (gap < -0.3 || gap > u.Range) continue;
-                candidates.Add(e);
-            }
+            var candidates = MultiShooterCandidates(u);
             if (candidates.Count == 0) return false;
-            candidates.Sort((a, b) =>
-            {
-                double ga = a.ColF - (u.Col + 0.5), gb = b.ColF - (u.Col + 0.5);
-                int cmp = ga.CompareTo(gb);
-                return cmp != 0 ? cmp : a.Id.CompareTo(b.Id);
-            });
             var assignments = new List<CanonicalEnemy>();
             if (candidates.Count == 1)
             {
@@ -2178,6 +2163,28 @@ namespace GeneGearSim.Canonical
             return true;
         }
 
+        private List<CanonicalEnemy> MultiShooterCandidates(CanonicalUnit u)
+        {
+            int n = Math.Max(0, Math.Min(8, u.SynergyLevel));
+            int halfRows = n == 8 ? 2 : 1;
+            var candidates = new List<CanonicalEnemy>();
+            foreach (var e in Enemies)
+            {
+                if (!e.Alive) continue;
+                if (Math.Abs(e.Row - u.Row) > halfRows) continue;
+                double gap = e.ColF - (u.Col + 0.5);
+                if (gap < -0.3 || gap > u.Range) continue;
+                candidates.Add(e);
+            }
+            candidates.Sort((a, b) =>
+            {
+                double ga = a.ColF - (u.Col + 0.5), gb = b.ColF - (u.Col + 0.5);
+                int cmp = ga.CompareTo(gb);
+                return cmp != 0 ? cmp : a.Id.CompareTo(b.Id);
+            });
+            return candidates;
+        }
+
         private void UpdatePendingShots(double step)
         {
             if (PendingShots.Count == 0) return;
@@ -2186,8 +2193,13 @@ namespace GeneGearSim.Canonical
             {
                 shot.Delay -= step;
                 if (shot.Delay > 0) { keep.Add(shot); continue; }
-                if (shot.Unit != null && shot.Unit.Alive && shot.Target != null && shot.Target.Alive)
-                    FireProjectile(shot.Unit, shot.Target, shot.Damage);
+                if (shot.Unit == null || !shot.Unit.Alive || !Units.Contains(shot.Unit)) continue;
+                if (shot.Target == null || !shot.Target.Alive)
+                {
+                    var candidates = MultiShooterCandidates(shot.Unit);
+                    shot.Target = candidates.Count > 0 ? candidates[0] : null;
+                }
+                if (shot.Target != null) FireProjectile(shot.Unit, shot.Target, shot.Damage);
             }
             PendingShots.Clear(); PendingShots.AddRange(keep);
         }

@@ -177,7 +177,12 @@ still drives unconverted protocols; the Web-rule engine lives in
    spawn-pulse queues through all 10 campaign waves (killing spawned enemies
    each tick), confirming all queues empty, wave completion advances, the board
    reaches 11×11 and Phase becomes Won with ClearedWave 10.
-- Unity EditMode suite: 65 tests, all green (legacy + canonical).
+- **Multi-head volley parity**: the candidate scan (row band 1, N=8 → 2;
+   forward gap −0.3..range, sorted by gap then id) is now shared by queueing
+   and retargeting. A queued head whose target died retargets to the next
+   candidate instead of fizzling; queued heads are cancelled if the shooter
+   leaves the field (e.g. benched) instead of firing from the bench.
+- Unity EditMode suite: 66 tests, all green (legacy + canonical).
 - **Radiance trooper waves**: `ark_rad` now selects the nearest enemy in its
    circular range and spawns a wave anchored at cast time: starts radius 0.5,
    grows 2.0 cells/s to range, damage ticks every 0.25s and each enemy is hit

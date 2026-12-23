@@ -77,8 +77,8 @@ public sealed class GameBootstrap : MonoBehaviour
         Texture2D t;
         if (!iconCache.TryGetValue(path, out t))
         {
-            var sprite = Resources.Load<Sprite>(path);
-            t = sprite != null ? sprite.texture : null;
+            t = Resources.Load<Texture2D>(path);
+            if (t == null) { var sprite = Resources.Load<Sprite>(path); t = sprite != null ? sprite.texture : null; }
             iconCache[path] = t;
         }
         return t;
@@ -86,6 +86,8 @@ public sealed class GameBootstrap : MonoBehaviour
 
     private void OnGUI()
     {
+        var bg = Icon("Art/Background/canyon_wetland");
+        if (bg != null) GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), bg, ScaleMode.ScaleAndCrop);
         string[] modeNames = { "共生", "方舟", "观测", "混合" };
         for (int i = 0; i < 4; i++)
             if (GUI.Button(new Rect(10 + i * 90, 8, 82, 26), (mode == (ProtocolMode)i ? "▶" : "") + modeNames[i]))
@@ -131,7 +133,11 @@ public sealed class GameBootstrap : MonoBehaviour
                         + (u.Shield > 1 ? "+" + u.Shield.ToString("0") : "")
                         + (u.ModG != null ? "\nG" : "") + (u.ModM != null ? " M" : "");
                 }
-                if (GUI.Button(rect, label))
+                var prevColor = GUI.color;
+                GUI.color = new Color(1f, 1f, 1f, u != null ? 0.75f : 0.35f);
+                bool clicked = GUI.Button(rect, label);
+                GUI.color = prevColor;
+                if (clicked)
                 {
                     if (recallMode) sim.Apply(Command.Recall(sim.Tick, c, r));
                     else if (selectedMod >= 0) sim.Apply(Command.Equip(sim.Tick, selectedMod, c, r));

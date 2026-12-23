@@ -927,6 +927,34 @@ public sealed class CanonicalSimulationTests
     }
 
     [Test]
+    public void CanonicalSaveRoundTripRestoresMotesTimerRngAndCollectedStat()
+    {
+        var s = new CanonicalSimulation("plant", 99u);
+        s.Energy = 0; s.PrepRemaining = 100;
+        for (int i = 0; i < 70; i++) s.Update(0.05);
+        Assert.GreaterOrEqual(s.Motes.Count, 1);
+        s.CollectMote(s.Motes[s.Motes.Count - 1].Id);
+        s.Motes.Add(new CanonicalMote { Id = s.NextEntityId++, Row = 3, ColF = 3.5,
+            Life = 8, MaxLife = 10, Phase = 1, Value = 32 });
+        double timer = s.MoteTimer; uint rng = s.MoteRngState; int collected = s.StatEnergyCollected;
+        string slot = "canonical-test-motes";
+        try
+        {
+            CanonicalSaveSystem.Save(s, slot);
+            var loaded = CanonicalSaveSystem.Load(slot);
+            Assert.IsNotNull(loaded);
+            Assert.AreEqual(1, loaded.Motes.Count);
+            Assert.AreEqual(3, loaded.Motes[0].Row);
+            Assert.AreEqual(3.5, loaded.Motes[0].ColF, 1e-9);
+            Assert.AreEqual(32, loaded.Motes[0].Value, 1e-9);
+            Assert.AreEqual(timer, loaded.MoteTimer, 1e-9);
+            Assert.AreEqual(rng, loaded.MoteRngState);
+            Assert.AreEqual(collected, loaded.StatEnergyCollected);
+        }
+        finally { CanonicalSaveSystem.Clear(slot); }
+    }
+
+    [Test]
     public void HumanKillsGrantSixEnergyAndPinnedTargetsTakeBonus()
     {
         var s = HumanBoard();
@@ -1290,9 +1318,12 @@ public sealed class CanonicalSimulationTests
     {
         var s = new CanonicalSimulation("plant", 77u);
         s.Energy = 1000000;
+        // Web startWave().spawnTotal for seed 77 / plant campaign (includes elite additions).
+        int[] expectedWaveSizes = { 2, 4, 10, 14, 22, 33, 51, 78, 121, 190 };
         for (int w = 0; w < 10; w++)
         {
             Assert.IsTrue(s.StartWave());
+            Assert.AreEqual(expectedWaveSizes[w], s.SpawnTotal, "wave " + (w + 1) + " spawn total");
             int safety = 0;
             while (s.Phase == SimPhase.Wave && safety < 20000)
             {
@@ -1305,6 +1336,8 @@ public sealed class CanonicalSimulationTests
         Assert.AreEqual(SimPhase.Won, s.Phase);
         Assert.AreEqual(10, s.ClearedWave);
         Assert.AreEqual(11, s.Rows);
+        Assert.AreEqual(525, s.StatKills);
+        Assert.AreEqual(0, s.StatLeaks);
     }
 
     [Test]

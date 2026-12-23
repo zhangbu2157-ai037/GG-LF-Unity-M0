@@ -200,6 +200,11 @@ still drives unconverted protocols; the Web-rule engine lives in
    spawn-pulse queues through all 10 campaign waves (killing spawned enemies
    each tick), confirming all queues empty, wave completion advances, the board
    reaches 11×11 and Phase becomes Won with ClearedWave 10.
+- **Spawn-total and mote-save assertions**: the campaign smoke now also checks
+   each wave's total against Web `startWave().spawnTotal` for plant/seed 77 —
+   `2,4,10,14,22,33,51,78,121,190` (elite additions included), 525 kills and
+   zero leaks. A separate round-trip test saves a live mote, mote timer/RNG and
+   energyCollected stat and asserts restore equality.
 - **Multi-head volley parity**: the candidate scan (row band 1, N=8 → 2;
    forward gap −0.3..range, sorted by gap then id) is now shared by queueing
    and retargeting. A queued head whose target died retargets to the next
@@ -230,7 +235,7 @@ still drives unconverted protocols; the Web-rule engine lives in
    rejects names already used by another slot (case-insensitive, trimmed);
    the title text field keeps the previous valid name when a collision is
    typed. Empty names still fall back to 守备者 0N.
-- Unity EditMode suite: 71 tests, all green (legacy + canonical).
+- Unity EditMode suite: 72 tests, all green (legacy + canonical).
 - **Title progress build check**: rebuilt the native player after profile
    names, wave records and corruption overlays. In a 1920×1080 title capture
    (test failures 3/5/1/0 restored afterward), the four seat glyphs showed

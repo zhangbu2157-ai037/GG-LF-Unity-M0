@@ -1450,6 +1450,7 @@ public sealed class CanonicalSimulationTests
         Assert.AreEqual(1.0, chrono.Hp, 1e-9);
         Assert.AreEqual(10.0, chrono.CharmPhase, 1e-9);
         Assert.AreEqual(10.0, chrono.PhaseTimer, 1e-9);
+        Assert.IsTrue(chrono.ImmuneReality);
         for (int i = 0; i < 100; i++) s.Update(0.05);
         Assert.AreEqual(chrono.MaxHp, chrono.Hp, 1e-6);
         Assert.Greater(chrono.CharmPhase, 0.0);
@@ -1502,5 +1503,20 @@ public sealed class CanonicalSimulationTests
         Assert.AreEqual(0.0, u.MoveDuration, 1e-9);
         Assert.IsTrue(s.TryDeployBench(u.Id, 3, 2));
         Assert.AreEqual(0.0, u.MoveDuration, 1e-9);
+    }
+
+    [Test]
+    public void ImmuneRealityUnitDoesNotBlockEnemyMovement()
+    {
+        var s = HumanBoard();
+        Assert.IsTrue(s.TryDeploy("ark_oil", 2, 2));
+        Assert.IsTrue(s.TryDeploy("ark_infantry", 3, 0));
+        var u = s.UnitAtCell(3, 0);
+        u.ImmuneReality = true;
+        u.BaseImmuneReality = true;
+        var e = s.SpawnEnemyAt("crawler", 3, 1.0, 1000);
+        e.Speed = 1.0; e.Damage = 1;
+        for (int i = 0; i < 30; i++) s.Update(0.05);
+        Assert.Less(e.ColF, 0.2);
     }
 }

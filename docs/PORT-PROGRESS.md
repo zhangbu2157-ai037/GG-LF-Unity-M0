@@ -261,7 +261,12 @@ still drives unconverted protocols; the Web-rule engine lives in
 - **Bench clears movement**: benching a mobile unit now zeroes its MoveDuration
    (the pending visual slide is discarded), matching Web's stop-move on bench;
    redeploying it no longer replays the stale origin. Added a regression test.
-- Unity EditMode suite: 80 tests, all green (legacy + canonical).
+- **ImmuneReality parity**: units now carry base/current immune reality state
+   from `def.ImmuneReality`; spatial phase aura and rewind charm grant it, and
+   it expires with the phase timer. Immune-reality units no longer block
+   enemies, are skipped by acid/psychic/execute targeting and can't be eaten;
+   the picker uses the existing phase check for damage. Fields save/restore.
+- Unity EditMode suite: 81 tests, all green (legacy + canonical).
 - **Mote/HUD player build check**: rebuilt and ran the current native player at
    1920×1080 after the mote, expansion-shift and drift changes. Build reported
    0 errors; the captured game frame showed the glowing ✦ energy mote on the

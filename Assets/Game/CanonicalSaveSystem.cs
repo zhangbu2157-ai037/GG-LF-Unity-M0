@@ -35,6 +35,7 @@ public sealed class SaveUnit
     public int level, synergyLevel;
     public double shieldHp, shieldMax, shieldAuraMax, lastShieldDamageAt;
     public bool obsHigh, obsSpace, obsScatter, energyActive;
+    public bool immuneReality, baseImmuneReality;
     public double phaseTimer, highDecayTimer, empActivationTimer, hasteTimer, hasteBonus;
     public bool rewindCharm, rewindCharmSpent;
     public double charmPhase, charmHealTime;
@@ -341,6 +342,7 @@ public static class CanonicalSaveSystem
             obsScatter = u.ObsScatter, phaseTimer = u.PhaseTimer, highDecayTimer = u.HighDecayTimer,
             empActivationTimer = u.EmpActivationTimer, hasteTimer = u.HasteTimer, hasteBonus = u.HasteBonus,
             energyActive = u.EnergyActive, curveDrain = u.CurveDrain
+            , immuneReality = u.ImmuneReality, baseImmuneReality = u.BaseImmuneReality
             , rewindCharm = u.RewindCharm, rewindCharmSpent = u.RewindCharmSpent,
             charmPhase = u.CharmPhase, charmHealTime = u.CharmHealTime
             , moveStartTime = u.MoveStartTime, moveDuration = u.MoveDuration,
@@ -367,6 +369,7 @@ public static class CanonicalSaveSystem
             ObsScatter = d.obsScatter, PhaseTimer = d.phaseTimer, HighDecayTimer = d.highDecayTimer,
             EmpActivationTimer = d.empActivationTimer, HasteTimer = d.hasteTimer, HasteBonus = d.hasteBonus,
             EnergyActive = d.energyActive, CurveDrain = d.curveDrain
+            , ImmuneReality = d.immuneReality, BaseImmuneReality = d.baseImmuneReality
             , RewindCharm = d.rewindCharm, RewindCharmSpent = d.rewindCharmSpent,
             CharmPhase = d.charmPhase, CharmHealTime = d.charmHealTime
             , MoveStartTime = d.moveStartTime, MoveDuration = d.moveDuration,

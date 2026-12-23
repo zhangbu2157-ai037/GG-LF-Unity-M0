@@ -52,6 +52,7 @@ namespace GeneGearSim.Canonical
         public double LastShieldDamageAt;
         public bool ObsHigh, ObsSpace, ObsScatter;
         public double PhaseTimer, HighDecayTimer;
+        public bool ImmuneReality, BaseImmuneReality;
         public bool RewindCharm, RewindCharmSpent;
         public double CharmPhase, CharmHealTime;
         public bool CharmBypassed;
@@ -783,6 +784,7 @@ namespace GeneGearSim.Canonical
                 Hp = def.Hp, MaxHp = def.Hp, Damage = def.Dmg, Interval = def.Interval, Range = def.Range,
                 LastDamagedAt = Time, Cooldown = 0.35,
                 RewindCharm = def.RewindCharm,
+                BaseImmuneReality = def.ImmuneReality, ImmuneReality = def.ImmuneReality,
                 EnergyActive = !(EnergyBrownout && def.EnergyPerSecond < 0)
             };
             Units.Add(u);
@@ -1268,7 +1270,7 @@ namespace GeneGearSim.Canonical
         private void DamageUnit(CanonicalUnit unit, double damage, bool bypassPhase = false)
         {
             if (unit == null || !unit.Alive || damage <= 0) return;
-            if (!bypassPhase && (unit.PhaseTimer > 0 || unit.Ability == "obs_space")) return;
+            if (!bypassPhase && (unit.PhaseTimer > 0 || unit.Ability == "obs_space" || unit.ImmuneReality)) return;
             if (!bypassPhase && FactionHas("human") && unit.Ability != "ark_shieldman")
             {
                 var helpers = new List<CanonicalUnit>();
@@ -1322,6 +1324,7 @@ namespace GeneGearSim.Canonical
             unit.CharmHealTime = 5;
             unit.Hp = Math.Max(1, Math.Min(unit.MaxHp, unit.Hp));
             unit.PhaseTimer = Math.Max(unit.PhaseTimer, 10);
+            unit.ImmuneReality = true;
             EmitSound("chrono");
             return true;
         }
@@ -1348,6 +1351,7 @@ namespace GeneGearSim.Canonical
             foreach (var u in Units)
             {
                 if (!u.Alive) continue;
+                if (u.ImmuneReality) continue;
                 if (u.Ability == "sym_trap" && u.SynergyLevel == 0) continue;
                 if (u.Size <= 1)
                 {
@@ -1688,6 +1692,7 @@ namespace GeneGearSim.Canonical
                     if (!ally.Alive || ally == owner) continue;
                     if (Math.Abs(ally.Row - owner.Row) > radius || Math.Abs(ally.Col - owner.Col) > radius) continue;
                     ally.PhaseTimer = Math.Max(ally.PhaseTimer, 0.3);
+                    ally.ImmuneReality = true;
                 }
             }
             for (int i = 0; i < Units.Count; i++)
@@ -1713,6 +1718,8 @@ namespace GeneGearSim.Canonical
                 }
                 if (u.Ability != "obs_phase" && u.PhaseTimer > 0)
                     u.PhaseTimer = Math.Max(0, u.PhaseTimer - step);
+                if (u.PhaseTimer <= 0 && u.ImmuneReality && !u.BaseImmuneReality)
+                    u.ImmuneReality = false;
                 u.BonusCooldown = Math.Max(0, u.BonusCooldown - step);
                 u.SuppressTimer = Math.Max(0, u.SuppressTimer - step);
                 u.UpgradeSuppressTimer = Math.Max(0, u.UpgradeSuppressTimer - step);
@@ -2188,6 +2195,7 @@ namespace GeneGearSim.Canonical
                 Row = pick.Row, Col = chosen, Size = size, Hp = 1, MaxHp = def.Hp,
                 Damage = def.Dmg, Interval = def.Interval, Range = def.Range,
                 LastDamagedAt = Time, Cooldown = 0.35,
+                BaseImmuneReality = def.ImmuneReality, ImmuneReality = def.ImmuneReality,
                 EnergyActive = !(EnergyBrownout && (def.EnergyPerSecond < 0 || def.Ability == "obs_curvature"))
             };
             Units.Add(unit);
@@ -2453,6 +2461,7 @@ namespace GeneGearSim.Canonical
                     if (Cells[r, c].VineOwner == unit.Id.ToString()) Cells[r, c].VineOwner = null;
             unit.VineSpring = 0;
             unit.PhaseTimer = 0;
+            unit.ImmuneReality = unit.BaseImmuneReality;
             unit.HighDecayTimer = 0;
             unit.EmpActivationTimer = 0;
             unit.MoveDuration = 0;
@@ -2675,7 +2684,8 @@ namespace GeneGearSim.Canonical
                 {
                     e.DriftRow = 0;
                     e.EatLeft -= step;
-                    if (e.EatTarget == null || !e.EatTarget.Alive) e.EatLeft = -1;
+                    if (e.EatTarget == null || !e.EatTarget.Alive || e.EatTarget.ImmuneReality)
+                    { e.EatTarget = null; e.EatLeft = -1; }
                     else if (e.EatLeft <= 0)
                     {
                         var victim = e.EatTarget;
@@ -2849,7 +2859,7 @@ namespace GeneGearSim.Canonical
                     double raw = Math.Round((def.PsychicDamage > 0 ? def.PsychicDamage : 20) * (1 + e.Inherited.Count * 0.2));
                     foreach (var u in Units)
                     {
-                        if (!u.Alive || u.Row != e.Row) continue;
+                        if (!u.Alive || u.ImmuneReality || u.Row != e.Row) continue;
                         if (u.Ability == "sym_trap" && u.SynergyLevel == 0) continue;
                         DamageUnit(u, raw, true);
                     }
@@ -2864,7 +2874,7 @@ namespace GeneGearSim.Canonical
                     {
                         var target = e.ExecuteTarget;
                         e.ExecuteTarget = null;
-                        if (target != null && target.Alive)
+                        if (target != null && target.Alive && !target.ImmuneReality)
                         {
                             double dmg = Math.Round(target.MaxHp * (def.ExecuteDamage > 0 ? def.ExecuteDamage : 1.0));
                             DamageUnit(target, dmg, true);
@@ -2880,7 +2890,7 @@ namespace GeneGearSim.Canonical
                         CanonicalUnit chosen = null;
                         foreach (var u in Units)
                         {
-                            if (!u.Alive || u.Row != e.Row) continue;
+                            if (!u.Alive || u.ImmuneReality || u.Row != e.Row) continue;
                             if (Math.Abs(u.Col - e.ColF) > 6) continue;
                             if (chosen == null || u.MaxHp > chosen.MaxHp) chosen = u;
                         }
@@ -2917,7 +2927,7 @@ namespace GeneGearSim.Canonical
             double bestDistance = double.MaxValue;
             foreach (var u in Units)
             {
-                if (!u.Alive || u.Row != e.Row) continue;
+                if (!u.Alive || u.ImmuneReality || u.Row != e.Row) continue;
                 double distance = e.ColF - u.Col;
                 if (distance < -0.5 || distance > def.Range) continue;
                 int priority = u.Def.Category == "build" ? 0
@@ -2937,7 +2947,7 @@ namespace GeneGearSim.Canonical
                 var acid = AcidCells[i];
                 if (Time >= acid.ExpiresAt) { AcidCells.RemoveAt(i); continue; }
                 var u = UnitAtCell(acid.Row, acid.Col);
-                if (u != null && u.Alive)
+                if (u != null && u.Alive && !u.ImmuneReality)
                 {
                     DamageUnit(u, acid.Dps * step);
                 }
@@ -3222,6 +3232,7 @@ namespace GeneGearSim.Canonical
             foreach (var u in Units)
             {
                 if (!u.Alive) continue;
+                if (u.ImmuneReality) continue;
                 if (u.Ability == "sym_trap" && u.SynergyLevel == 0) continue;
                 if (u.Row <= row && row < u.Row + u.Size && u.Col <= col && col < u.Col + u.Size) return u;
             }

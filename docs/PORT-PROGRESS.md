@@ -314,7 +314,11 @@ still drives unconverted protocols; the Web-rule engine lives in
    BlockedTime and decay at 2× while free. Past 12s their melee damage rises
    by +9% per extra second, capped at ×4; BlockedTime is saved/restored. This
    adds Web's anti-stalemate pressure. Added a hunger-ramp test.
-- Unity EditMode suite: 85 tests, all green (legacy + canonical).
+- **Mixed-tech instability**: when two or more different Chaos megastructures
+   (infinite energy / singularity device / curvature collector) are alive at
+   once, each bleeds 100 HP/s (bypassing shields); when only one type remains
+   the drain stops. Added a durability-drain regression test.
+- Unity EditMode suite: 86 tests, all green (legacy + canonical).
 - **Mote/HUD player build check**: rebuilt and ran the current native player at
    1920×1080 after the mote, expansion-shift and drift changes. Build reported
    0 errors; the captured game frame showed the glowing ✦ energy mote on the

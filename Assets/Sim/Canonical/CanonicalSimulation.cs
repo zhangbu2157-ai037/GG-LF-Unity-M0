@@ -1702,6 +1702,7 @@ namespace GeneGearSim.Canonical
 
         private void UpdateUnits(double step)
         {
+            UpdateMixedTechInstability(step);
             foreach (var owner in Units)
             {
                 if (!owner.Alive || owner.Ability != "obs_space" || !owner.ObsSpace) continue;
@@ -2064,6 +2065,27 @@ namespace GeneGearSim.Canonical
                     }
                     else u.HighDecayTimer = u.Def.HighDecayInterval > 0 ? u.Def.HighDecayInterval : 1;
                 }
+            }
+        }
+
+        private void UpdateMixedTechInstability(double step)
+        {
+            var techs = new List<CanonicalUnit>();
+            var types = new HashSet<string>();
+            foreach (var u in Units)
+            {
+                if (!u.Alive) continue;
+                if (u.Ability != "chaos_infinite_energy"
+                    && u.Ability != "chaos_singularity_device"
+                    && u.Ability != "chaos_curvature_collector") continue;
+                techs.Add(u);
+                types.Add(u.Ability);
+            }
+            if (types.Count <= 1) return;
+            foreach (var u in techs)
+            {
+                u.Hp -= 100 * step;
+                u.LastDamagedAt = Time;
             }
         }
 

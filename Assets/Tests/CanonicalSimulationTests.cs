@@ -1607,4 +1607,28 @@ public sealed class CanonicalSimulationTests
         s.Update(0.05);
         Assert.AreEqual(before - 109.45, u.Hp, 1e-9);
     }
+
+    [Test]
+    public void ConflictingMixedTechMegastructuresBleedDurability()
+    {
+        var s = new CanonicalSimulation("chaos", 77u);
+        s.Energy = 2000000;
+        string[] ids = { "chaos_infinite_energy", "chaos_singularity_device", "chaos_curvature_collector" };
+        for (int i = 0; i < ids.Length; i++)
+        {
+            var def = GameData.Card(ids[i]);
+            s.Units.Add(new CanonicalUnit
+            {
+                Id = 1000 + i, CardId = ids[i], Def = def, Ability = def.Ability,
+                Row = 1 + i, Col = 1, Size = 1, Hp = def.Hp, MaxHp = def.Hp, Cooldown = 999
+            });
+        }
+        s.Update(0.05);
+        foreach (var u in s.Units) Assert.Less(u.Hp, u.MaxHp - 4.5);
+        s.Units[1].Hp = 0; s.Units[2].Hp = 0;
+        s.Update(0.05);
+        double hp = s.Units[0].Hp;
+        s.Update(0.05);
+        Assert.GreaterOrEqual(s.Units[0].Hp, hp);
+    }
 }

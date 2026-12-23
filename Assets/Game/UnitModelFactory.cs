@@ -15,7 +15,7 @@ public static class UnitModelFactory
     {
         switch (c)
         {
-            case CardId.SymAmp: return S(0.25f,0.55f,0.25f, 0.9f,0.85f,0.4f, 0);
+            case CardId.SymAmp: return S(0.37f,0.82f,0.48f, 0.09f,0.23f,0.16f, 0);
             case CardId.Sprout: return S(0.3f,0.65f,0.3f, 0.6f,0.9f,0.5f, 0);
             case CardId.WoodWall: return S(0.45f,0.32f,0.2f, 0.3f,0.5f,0.25f, 0);
             case CardId.PurgeSpore: return S(0.7f,0.85f,0.6f, 1f,1f,0.9f, 0);

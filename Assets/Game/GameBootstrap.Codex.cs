@@ -140,6 +140,9 @@ public sealed partial class GameBootstrap
                 + "   (" + e.Row + ", " + e.ColF.ToString("0.0") + ")", GglfUi.Small);
             ey += 24;
         }
+        GUI.Label(new Rect(rx + 16, rp.yMax - 88, rw - 32, 22),
+            "本场演练 · 击杀 " + codexSim.StatKills + " · 漏怪 " + codexSim.StatLeaks
+            + " · ticks " + codexSim.SandboxTicks, GglfUi.Label);
         GUI.Label(new Rect(rx + 16, rp.yMax - 52, rw - 32, 36),
             "沙盒观察日志与完整报告界面仍是后续移植项。", GglfUi.DimS);
 

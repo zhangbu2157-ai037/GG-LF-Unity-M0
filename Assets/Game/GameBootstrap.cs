@@ -6,7 +6,7 @@ using GeneGearSim;
 // 全部界面在 ToolkitUi（原生 UI Toolkit，移动端可支持）；本类只保留
 // 状态与命令转发，模拟命令接口不变。OnGUI 只画背景与单位/敌人标签，
 // 不接收点击——战场点击由 ToolkitUi 的透明层捕获并换算格子。
-public sealed class GameBootstrap : MonoBehaviour
+public sealed partial class GameBootstrap : MonoBehaviour
 {
     public Simulation Sim { get; private set; }
     public ProtocolMode Mode { get; private set; } = ProtocolMode.Symbiosis;
@@ -24,6 +24,16 @@ public sealed class GameBootstrap : MonoBehaviour
         get { return feed.Count > 0 ? feed[feed.Count - 1] : "选择右侧一张卡，再点击草坪空格部署单位。冷却中的卡也可以先预选。"; }
     }
 
+    // 与工程内 GameBootstrap.Canonical/Codex 分部类的兼容别名
+    private Simulation sim { get { return Sim; } set { Sim = value; } }
+    private ProtocolMode mode { get { return Mode; } set { Mode = value; } }
+    private int speed { get { return Speed; } set { Speed = value; } }
+    private bool paused { get { return Paused; } set { Paused = value; } }
+    private bool showHelp { get { return ShowHelp; } set { ShowHelp = value; } }
+    private bool onTitle { get { return OnTitle; } set { OnTitle = value; } }
+    private int selectedMod { get { return SelectedMod; } set { SelectedMod = value; } }
+    private bool recallMode { get { return RecallMode; } set { RecallMode = value; } }
+    private CardId selected { get { return Selected; } set { Selected = value; } }
     private float acc;
     private int unlockedWave = 1;
     private ToolkitUi ui;

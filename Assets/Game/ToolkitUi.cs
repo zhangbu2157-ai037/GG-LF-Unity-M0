@@ -3,9 +3,12 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UIElements;
 using GeneGearSim;
+using GeneGearSim.Canonical;
 
 // GG-LF 原版 UI 复刻（原生 UI Toolkit 版，2026-12-24 用户决策：
 // 移动端未来要支持，弃 WebView/IMGUI 路线，战场保持 3D 模型+透视投影）。
+// 本版接 Canonical 全规则模拟（GeneGearSim.Canonical.CanonicalSimulation），
+// 旧 M1 Simulation 已删，界面只读 host.Sim 并通过 host 方法回传操作。
 //
 // 实现选择（说明）：
 // - 运行时代码构建界面（UIDocument + PanelSettings 全部代码创建），
@@ -13,14 +16,18 @@ using GeneGearSim;
 //   代码 style（VisualElement.style），色板/文案取自 gg-lf-github
 //   index.html + styles.css + src/data.js。
 // - 战场点击：UI Toolkit 全屏透明层（boardLayer）捕获 PointerDown，
-//   按现有透视投影逆换算格子；所有面板都在该层之上，先收到事件，
+//   换算成 Unity 屏幕坐标（原点左下，与 Input.mousePosition 一致）后
+//   交 GameBootstrap.ScreenToCell 做与渲染相同的投影逆换算，再
+//   host.BoardClicked(col, row)。所有面板都在该层之上，先收到事件，
 //   战场区域无面板遮挡时点击落到透明层。触摸与鼠标统一走指针事件。
 // - 单位/敌人标签与血条保留 IMGUI 绘制层（GameBootstrap.OnGUI 只画
-//   不收点击）：标签每帧跟随投影坐标，IMGUI 即时绘制最简单；
-//   迁 Toolkit 需每帧改 transform 且元素数随敌人增减，收益低。
+//   不收点击）：标签每帧跟随投影坐标，IMGUI 即时绘制最简单。
 // - 移动端预留：PanelSettings ScaleWithScreenSize（参考分辨率
 //   1600x900，match 0.5），按钮最小触控高度 44，根容器按
 //   Screen.safeArea 做 padding 占位（刘海/手势条）。
+// - Refresh() 由 host 每帧（或状态变化时）调用：顶栏/卡牌冷却等
+//   文本直接刷新；卡牌库、改造仓库、备战席只在内容签名变化时重建，
+//   避免每帧 Clear 打断点击与滚动。
 public sealed class ToolkitUi : MonoBehaviour
 {
     // ---- 原版色板（styles.css :root）----
@@ -39,20 +46,39 @@ public sealed class ToolkitUi : MonoBehaviour
     public static Color FactionColor(int i) { return i == 0 ? Plant : i == 1 ? Human : i == 2 ? Third : Chaos; }
     private static Color Alpha(Color c, float a) { c.a = a; return c; }
 
+    // CardDef.Faction 字符串 → 阵营色（plant/human/third/其余按混沌金）。
+    private static Color CardFactionColor(string faction)
+    {
+        if (faction == "plant") return Plant;
+        if (faction == "human") return Human;
+        if (faction == "third") return Third;
+        return Chaos;
+    }
+
+    private sealed class CardRowRefs
+    {
+        public Button Btn;
+        public Label Sub;
+        public Label Cost;
+    }
+
     private GameBootstrap host;
     private VisualElement root, safeRoot, titleScreen, gameScreen, pauseOverlay, endOverlay, helpOverlay;
-    private VisualElement inspectorPanel;
-    private Label titleStartLabel, resEnergy, resCore, resGrey, topMeta, waveLabel, coachLabel;
+    private VisualElement inspectorPanel, modGrid;
+    private Label titleStartLabel, resEnergy, resCore, resParts, topMeta, waveLabel;
+    private Label coachLabel, errorLabel;
     private Label inspectorTitle, inspectorBody, endSeal, endKicker, endTitle, endBody, gearTitle;
-    private Button pauseBtn, speedBtn;
+    private Button pauseBtn, speedBtn, recallBtn, startWaveBtn;
     private readonly List<Button> factionCards = new List<Button>();
-    private readonly List<VisualElement> benchSlots = new List<VisualElement>();
+    private readonly List<Button> benchSlots = new List<Button>();
+    private readonly int[] benchSlotUnitIds = new int[5];
     private ScrollView cardScrollView;
-    private readonly Dictionary<CardId, Button> cardRows = new Dictionary<CardId, Button>();
-    private readonly Dictionary<CardId, Label> cardCdLabels = new Dictionary<CardId, Label>();
-    private readonly List<Button> modBtns = new List<Button>();
-    private Button recallBtn;
-    private ProtocolMode builtMode;
+    private readonly Dictionary<string, CardRowRefs> cardRows = new Dictionary<string, CardRowRefs>();
+    private readonly Dictionary<string, Button> modBtns = new Dictionary<string, Button>();
+    private string builtCardSignature = "";
+    private string builtModSignature = "";
+    private string builtBenchSignature = "";
+    private string builtEndSignature = "";
     private bool built;
 
     public void Init(GameBootstrap h)
@@ -90,7 +116,7 @@ public sealed class ToolkitUi : MonoBehaviour
     // ---------- 小工具 ----------
     private static Label L(string text, int size, Color color, bool bold = false)
     {
-        var l = new Label(text);
+        var l = new Label(text ?? "");
         l.style.fontSize = size;
         l.style.color = color;
         if (bold) l.style.unityFontStyleAndWeight = FontStyle.Bold;
@@ -126,6 +152,7 @@ public sealed class ToolkitUi : MonoBehaviour
         b.style.backgroundColor = bg;
         b.style.minHeight = 44f; // 移动端最小触控尺寸
         b.style.unityFontStyleAndWeight = FontStyle.Bold;
+        b.style.whiteSpace = WhiteSpace.Normal;
         SetBorder(b, border, 1f);
         Pad(b, 6, 14, 6, 14);
         return b;
@@ -152,6 +179,15 @@ public sealed class ToolkitUi : MonoBehaviour
     {
         string g = faction == 0 ? "◎" : faction == 1 ? "▣" : faction == 2 ? "△" : "◇";
         return L(g, size, FactionColor(faction), true);
+    }
+    private int Mode() { return Mathf.Clamp(host.ModeIndex, 0, 3); }
+    private static string ModDisplayName(string modId)
+    {
+        if (string.IsNullOrEmpty(modId)) return "空";
+        ModDef def;
+        if (GameData.Mods.TryGetValue(modId, out def) && def != null)
+            return def.Name + " " + def.Slot;
+        return modId;
     }
 
     // ---------- 开始界面 ----------
@@ -207,7 +243,7 @@ public sealed class ToolkitUi : MonoBehaviour
         desc.style.marginTop = 14;
         hero.Add(desc);
         var facts = Row(); facts.style.marginTop = 18;
-        string[,] factData = { { "10", "波次" }, { "49→121", "菱形方阵格" }, { "10–16", "分钟" } };
+        string[,] factData = { { "10", "波次 · 混沌无尽" }, { "备战", "部署后开波" }, { "5", "备战席" } };
         for (int i = 0; i < 3; i++)
         {
             var f = Box(Panel, Line); Pad(f, 8, 14, 8, 14);
@@ -227,7 +263,7 @@ public sealed class ToolkitUi : MonoBehaviour
         help.style.marginLeft = 14; help.style.minHeight = 52f;
         actions.Add(help);
         hero.Add(actions);
-        var foot = L("鼠标/触控    零依赖 Canvas    独立分支 · feature/lawn-fragments", 11, Dim);
+        var foot = L("鼠标/触控    Canonical 全规则模拟    独立分支 · feature/lawn-fragments", 11, Dim);
         foot.style.marginTop = 16;
         hero.Add(foot);
         content.Add(hero);
@@ -236,8 +272,7 @@ public sealed class ToolkitUi : MonoBehaviour
         points.style.flexGrow = 1f; points.style.marginLeft = 36;
         var heading = Row();
         heading.Add(L("选择起点", 24, TextCol, true));
-        var headingEn = L("  CHOOSE A STARTING POINT", 11, Dim);
-        heading.Add(headingEn);
+        heading.Add(L("  CHOOSE A STARTING POINT", 11, Dim));
         points.Add(heading);
         var grid = new VisualElement();
         grid.style.flexDirection = FlexDirection.Row;
@@ -277,8 +312,9 @@ public sealed class ToolkitUi : MonoBehaviour
         var note = Box(Panel, Line); Pad(note, 10, 14, 10, 14);
         note.pickingMode = PickingMode.Ignore;
         note.Add(L("生存协议", 13, Chaos, true));
-        note.Add(L("十波结束后核心仍存活即通关。三种协议各通关 1 次后渗入第四张【混沌协议】：" +
-                   "三系卡池同场、无尽扩张，地图最大 15×15。每次失败还会让标题的一个字角腐化。", 11, Dim));
+        note.Add(L("每波前有备战阶段，布防完成后可提前开波；十波结束后核心仍存活即通关。" +
+                   "三种协议各通关 1 次后渗入第四张【混沌协议】：三系卡池同场、无尽扩张，地图最大 15×15。" +
+                   "每次失败还会让标题的一个字角腐化。", 11, Dim));
         points.Add(note);
         content.Add(points);
 
@@ -321,9 +357,9 @@ public sealed class ToolkitUi : MonoBehaviour
         brandCopy.Add(L("LAWN FRAGMENTS", 15, TextCol, true));
         brandCopy.Add(L("FIELD OPERATION", 10, Dim));
         topbar.Add(brandCopy);
-        resEnergy = ResourceBlock(topbar, "能量变化 ENERGY FLOW", Plant);
+        resEnergy = ResourceBlock(topbar, "能量 ENERGY", Plant);
         resCore = ResourceBlock(topbar, "核心 CORE", Chaos);
-        resGrey = ResourceBlock(topbar, "灰腐 GREY ROT", Danger);
+        resParts = ResourceBlock(topbar, "改造零件 PARTS", Danger);
         topMeta = L("", 14, TextCol);
         topMeta.style.marginLeft = 16;
         topbar.Add(topMeta);
@@ -374,71 +410,103 @@ public sealed class ToolkitUi : MonoBehaviour
         gameScreen.Add(rail);
 
         rail.Add(L("卡牌库  CARD LIBRARY", 15, TextCol, true));
-        // 可滚动卡牌库：混合模式 16 张卡全部可达（保留 IMGUI 版滚动修复语义）。
+        // 可滚动卡牌库：Canonical 卡池（混沌三系同场）全部可达。
         cardScrollView = new ScrollView(ScrollViewMode.Vertical);
         cardScrollView.style.flexGrow = 1f;
         cardScrollView.style.marginTop = 8;
         cardScrollView.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
         rail.Add(cardScrollView);
 
-        gearTitle = L("改造齿轮  GEARS", 14, TextCol, true);
+        gearTitle = L("改造仓库  GEARS", 14, TextCol, true);
         gearTitle.style.marginTop = 12;
         rail.Add(gearTitle);
-        string[] mods = { "光合皮肤 G", "神经加速 G", "隔离装甲 M", "自复制齿轮 M" };
-        var modGrid = new VisualElement();
+        // 仓库改造按钮区：内容随 Warehouse 去重计数重建（见 RebuildModButtons）。
+        modGrid = new VisualElement();
         modGrid.style.flexDirection = FlexDirection.Row;
         modGrid.style.flexWrap = Wrap.Wrap;
+        modGrid.style.flexShrink = 0f;
         modGrid.pickingMode = PickingMode.Ignore;
         rail.Add(modGrid);
-        for (int i = 0; i < 4; i++)
-        {
-            int idx = i;
-            var b = Btn(mods[i], 12, TextCol, Panel, Line, () => host.SelectMod(idx));
-            b.style.width = Length.Percent(49f);
-            b.style.marginRight = Length.Percent(1f);
-            b.style.marginTop = 8;
-            modGrid.Add(b);
-            modBtns.Add(b);
-        }
         recallBtn = Btn("回收重部署（备战席）", 14, TextCol, Panel, Line, () => host.ToggleRecall());
         recallBtn.style.marginTop = 10;
         rail.Add(recallBtn);
     }
 
-    private void RebuildCardRows()
+    private void RebuildCardRows(CanonicalSimulation sim)
     {
-        builtMode = host.Mode;
         cardScrollView.Clear();
         cardRows.Clear();
-        cardCdLabels.Clear();
-        foreach (CardId c in Enum.GetValues(typeof(CardId)))
+        foreach (CardSlot slot in sim.Cards)
         {
-            if (!Simulation.CardInMode(host.Mode, c)) continue;
-            CardId card = c;
-            var row = new Button(() => host.SelectCard(card));
+            if (slot == null || slot.Def == null || string.IsNullOrEmpty(slot.DefId)) continue;
+            string defId = slot.DefId;
+            CardDef def = slot.Def;
+            var row = new Button(() => host.SelectCard(defId));
             row.style.flexDirection = FlexDirection.Row;
             row.style.alignItems = Align.Center;
             row.style.minHeight = 56f; // 触控友好
             row.style.marginBottom = 6f;
             row.style.backgroundColor = Panel;
+            row.tooltip = def.Desc ?? "";
             SetBorder(row, Line, 1f);
             Pad(row, 6, 10, 6, 8);
             var icon = new VisualElement();
             icon.style.width = 38f; icon.style.height = 38f;
+            icon.style.flexShrink = 0f;
+            icon.style.alignItems = Align.Center;
+            icon.style.justifyContent = Justify.Center;
             icon.pickingMode = PickingMode.Ignore;
-            var tex = host.IconTexture(ArtMap.IconPath(c));
+            var tex = host.IconTexture("Art/Placeholder/" + defId);
             if (tex != null) icon.style.backgroundImage = new StyleBackground(tex);
+            else icon.Add(L("◆", 20, CardFactionColor(def.Faction), true));
             row.Add(icon);
             var texts = new VisualElement(); texts.pickingMode = PickingMode.Ignore;
             texts.style.marginLeft = 10; texts.style.flexGrow = 1f;
-            texts.Add(L(GameBootstrap.CardName(c), 15, TextCol, true));
-            var cd = L("就绪", 11, Dim);
-            texts.Add(cd);
+            texts.Add(L(def.Name, 15, TextCol, true));
+            var sub = L("就绪", 11, Dim);
+            texts.Add(sub);
             row.Add(texts);
-            row.Add(L(Simulation.Cost(c).ToString("0"), 16, Plant, true));
+            var cost = L(def.Cost.ToString("0"), 16, Plant, true);
+            row.Add(cost);
             cardScrollView.Add(row);
-            cardRows[c] = row;
-            cardCdLabels[c] = cd;
+            cardRows[defId] = new CardRowRefs { Btn = row, Sub = sub, Cost = cost };
+        }
+    }
+
+    private void RebuildModButtons(CanonicalSimulation sim)
+    {
+        modGrid.Clear();
+        modBtns.Clear();
+        // 去重计数，保持仓库中首次出现的顺序。
+        var order = new List<string>();
+        var counts = new Dictionary<string, int>();
+        foreach (string modId in sim.Warehouse)
+        {
+            if (string.IsNullOrEmpty(modId)) continue;
+            int n;
+            if (counts.TryGetValue(modId, out n)) counts[modId] = n + 1;
+            else { counts[modId] = 1; order.Add(modId); }
+        }
+        if (order.Count == 0)
+        {
+            var empty = L("暂无改造零件 · 肃清波次、回收残骸或击杀继承者获得", 11, Dim);
+            empty.style.marginTop = 8;
+            modGrid.Add(empty);
+            return;
+        }
+        foreach (string modId in order)
+        {
+            string id = modId;
+            var b = Btn(ModDisplayName(id) + " ×" + counts[id], 12, TextCol, Panel, Line,
+                        () => host.SelectMod(id));
+            b.style.width = Length.Percent(49f);
+            b.style.marginRight = Length.Percent(1f);
+            b.style.marginTop = 8;
+            ModDef def;
+            if (GameData.Mods.TryGetValue(id, out def) && def != null)
+                b.tooltip = def.Desc ?? "";
+            modGrid.Add(b);
+            modBtns[id] = b;
         }
     }
 
@@ -456,12 +524,23 @@ public sealed class ToolkitUi : MonoBehaviour
         bench.Add(slots);
         for (int i = 0; i < 5; i++)
         {
-            var slot = Box(Panel, Line);
+            int idx = i;
+            benchSlotUnitIds[i] = -1;
+            // 槽位本身是按钮（58×58 触控尺寸）；点击已占用槽选中该单位，
+            // 再点战场格重新部署。空槽点击无操作。
+            var slot = new Button(() =>
+            {
+                int unitId = benchSlotUnitIds[idx];
+                if (unitId > 0) host.SelectBench(unitId);
+            });
             slot.style.width = 58f; slot.style.height = 58f;
+            slot.style.minHeight = 44f;
             slot.style.marginRight = 8f;
             slot.style.alignItems = Align.Center;
             slot.style.justifyContent = Justify.Center;
-            slot.pickingMode = PickingMode.Ignore;
+            slot.style.backgroundColor = Panel;
+            SetBorder(slot, Line, 1f);
+            Pad(slot, 4, 4, 4, 4);
             slots.Add(slot);
             benchSlots.Add(slot);
         }
@@ -474,7 +553,17 @@ public sealed class ToolkitUi : MonoBehaviour
         coach.pickingMode = PickingMode.Ignore;
         coachLabel = L("", 14, TextCol);
         coach.Add(coachLabel);
+        errorLabel = L("", 13, Danger, true);
+        coach.Add(errorLabel);
         gameScreen.Add(coach);
+
+        // 开始波次：仅备战（Prep）阶段显示，位于教练条上方右侧。
+        startWaveBtn = Btn("开始波次  ▶", 16, Hex(0x0B, 0x22, 0x0F), Plant, Plant,
+                           () => host.StartWaveNow());
+        startWaveBtn.style.position = Position.Absolute;
+        startWaveBtn.style.right = 290; startWaveBtn.style.bottom = 88;
+        startWaveBtn.style.minWidth = 220f; startWaveBtn.style.minHeight = 52f;
+        gameScreen.Add(startWaveBtn);
     }
 
     private void BuildInspector()
@@ -488,7 +577,9 @@ public sealed class ToolkitUi : MonoBehaviour
         head.style.justifyContent = Justify.SpaceBetween;
         inspectorTitle = L("", 20, TextCol, true);
         head.Add(inspectorTitle);
-        head.Add(Btn("×", 15, TextCol, Panel, Line, () => host.CloseInspector()));
+        var close = Btn("×", 15, TextCol, Panel, Line, () => host.CloseInspector());
+        close.style.minWidth = 44f;
+        head.Add(close);
         inspectorPanel.Add(head);
         inspectorBody = L("", 14, TextCol);
         inspectorBody.style.marginTop = 10;
@@ -522,13 +613,16 @@ public sealed class ToolkitUi : MonoBehaviour
         card.Add(sub);
         card.Add(Btn("继续", 16, Hex(0x0B, 0x22, 0x0F), Plant, Plant, () => host.TogglePause()));
         var row = Row(); row.style.marginTop = 12;
-        var back = Btn("返回主菜单", 14, TextCol, Panel, Line, () => host.BackToTitle());
-        back.style.flexGrow = 1f;
-        row.Add(back);
+        var restart = Btn("重新开始", 14, TextCol, Panel, Line, () => host.Restart());
+        restart.style.flexGrow = 1f;
+        row.Add(restart);
         var help = Btn("玩法", 14, TextCol, Panel, Line, () => host.SetHelp(true));
         help.style.flexGrow = 1f; help.style.marginLeft = 12;
         row.Add(help);
         card.Add(row);
+        var back = Btn("返回主菜单", 14, TextCol, Panel, Line, () => host.BackToTitle());
+        back.style.marginTop = 12;
+        card.Add(back);
         pauseOverlay.Add(card);
     }
 
@@ -575,7 +669,9 @@ public sealed class ToolkitUi : MonoBehaviour
         titles.Add(L("FIELD MANUAL / 90 SECONDS", 11, Dim));
         titles.Add(L("玩法简报", 28, TextCol, true));
         head.Add(titles);
-        head.Add(Btn("×", 16, TextCol, Panel, Line, () => host.SetHelp(false)));
+        var close = Btn("×", 16, TextCol, Panel, Line, () => host.SetHelp(false));
+        close.style.minWidth = 44f;
+        head.Add(close);
         card.Add(head);
         var scroll = new ScrollView(ScrollViewMode.Vertical);
         scroll.style.flexGrow = 1f;
@@ -587,14 +683,14 @@ public sealed class ToolkitUi : MonoBehaviour
         grid.pickingMode = PickingMode.Ignore;
         scroll.Add(grid);
         string[,] secs = {
-            { "01 布防", "点击右侧卡牌库里的卡牌，再点草坪格部署。冷却中的卡也能预选；能量不足或冷却中卡面变灰。共生靠相邻提高共生等级，方舟靠电能增幅器共享强化等级 E，观测靠节点光束与标记。" },
-            { "02 改造齿轮", "每波肃清后 3 个改造零件进入战术区。点击零件再点单位安装；双槽贴满稳定性跌到 30 触发过载，每秒损失 10% 最大生命，过载阵亡回收零件、不留残骸。" },
-            { "03 备战席", "回收单位进入备战席（5 席），保留生命与改造；重新部署同卡单位时优先从备战席取出。过载单位不可进备战席。" },
-            { "04 食脑与继承", "病毒扑向低生命单位，带改造者更早被盯上；读条完成单位死亡、改造被敌人继承。击杀携带改造的敌人可夺回零件。" },
-            { "05 地形与精英", "灰腐格扩散并压制能量，净化粉末等手段可清理。无尽地图从 5×7 扩张到 15×15 锁定。" },
-            { "06 胜负", "撑过全部波次即胜利；敌人漏过核心扣完整度，核心归零即失败。" },
-            { "07 隐藏协议", "三协议各通关一次后解锁混沌协议：三系卡池同场、无尽波次。失败会让标题字角腐化，最终出现腐化协议入口。" },
-            { "08 界面", "顶栏暂停/速度/简报/返回标题；右侧卡牌库与改造齿轮；左下备战席与教练提示；点单位打开检查器。" },
+            { "01 备战与布防", "每波前进入备战阶段：点击右侧卡牌库里的卡牌，再点草坪格部署；布防完成后点「开始波次」提前开波，倒计时结束也会自动开波。冷却中的卡也能预选，能量不足或冷却中卡面变灰。" },
+            { "02 三系打法", "共生靠相邻提高共生等级，方舟靠电能增幅器共享强化等级 E，观测靠节点光束与标记。顶栏显示能量与每秒变化、核心、改造零件数和 E。" },
+            { "03 改造仓库", "肃清波次、回收残骸、击杀继承者可把改造零件收进仓库（右侧按种类计数）。点击零件再点单位安装到基因槽 G / 机械槽 M；双槽贴满稳定性跌破 40 触发过载，生命持续流失至 10%。" },
+            { "04 备战席与回收", "点「回收重部署」再点场上单位，单位进入备战席（5 席），保留生命与改造；点备战席槽位选中，再点草坪格重新部署。过载单位不可进备战席。" },
+            { "05 食脑与继承", "病毒扑向低生命单位，带改造者更早被盯上；读条完成单位死亡、改造被敌人继承。击杀携带改造的敌人可夺回零件。" },
+            { "06 地形与扩张", "灰腐格扩散并压制能量，净化手段可清理。无尽模式地图随波次扩张，最大 15×15 锁定。" },
+            { "07 胜负与结算", "撑过全部波次即胜利；敌人漏过核心扣完整度，核心归零即失败。结算页给出得分、击杀、漏怪与复盘。" },
+            { "08 界面", "顶栏暂停/速度/简报/返回标题；右侧卡牌库与改造仓库；左下备战席与教练提示；点场上单位打开检查器查看生命、护盾、稳定性与改造。" },
         };
         for (int i = 0; i < 8; i++)
         {
@@ -616,27 +712,24 @@ public sealed class ToolkitUi : MonoBehaviour
         helpOverlay.Add(card);
     }
 
-    // ---------- 战场指针 → 格子（透视投影逆换算，与 IMGUI 版同一组参数）----------
+    // ---------- 战场指针 → 格子（投影逆换算由 GameBootstrap 提供）----------
     private void OnBoardPointerDown(PointerDownEvent evt)
     {
-        if (host.OnTitle || host.Paused || host.ShowHelp) return;
-        if (host.Sim.Phase != Phase.Playing) return;
+        if (host == null || host.OnTitle || host.Paused || host.ShowHelp) return;
+        var sim = host.Sim;
+        if (sim == null) return;
+        if (sim.Phase != SimPhase.Prep && sim.Phase != SimPhase.Wave) return;
+        if (evt.button != 0) return; // 只处理主键/触摸；右键取消由 host 处理
         float w = root.resolvedStyle.width, h = root.resolvedStyle.height;
-        if (w <= 0 || h <= 0) return;
-        float nx = evt.position.x / w, ny = evt.position.y / h;
-        float[] rowEdge = { 0.320f, 0.385f, 0.455f, 0.535f, 0.635f, 0.825f };
-        if (ny < rowEdge[0] || ny > rowEdge[Simulation.Rows]) return;
-        int row = -1;
-        for (int r = 0; r < Simulation.Rows; r++)
-            if (ny >= rowEdge[r] && ny < rowEdge[r + 1]) row = r;
-        if (row < 0) row = Simulation.Rows - 1;
-        float v = (ny - 0.320f) / 0.505f;
-        float a = Mathf.Lerp(0.303f, 0.103f, v);
-        float b = Mathf.Lerp(0.708f - 0.303f, 0.874f - 0.103f, v);
-        float u = (nx - a) / b;
-        if (u < 0f || u >= 1f) return;
-        int col = Mathf.Clamp((int)(u * Simulation.Cols), 0, Simulation.Cols - 1);
-        host.BoardClicked(col, row);
+        if (w <= 0 || h <= 0 || Screen.width <= 0 || Screen.height <= 0) return;
+        // evt.position 是面板坐标（原点左上）；换算为 Unity 屏幕坐标
+        // （原点左下，与 Input.mousePosition 一致）再交给 ScreenToCell。
+        var screenPos = new Vector2(
+            evt.position.x / w * Screen.width,
+            Screen.height - evt.position.y / h * Screen.height);
+        int col, row;
+        if (GameBootstrap.ScreenToCell(screenPos, sim.Rows, sim.Cols, out col, out row))
+            host.BoardClicked(col, row);
     }
 
     // ---------- 状态刷新 ----------
@@ -644,95 +737,261 @@ public sealed class ToolkitUi : MonoBehaviour
     {
         if (!built || host == null) return;
         ApplySafeArea();
+        var sim = host.Sim;
+        bool ended = sim != null && (sim.Phase == SimPhase.Won || sim.Phase == SimPhase.Lost);
         titleScreen.style.display = host.OnTitle ? DisplayStyle.Flex : DisplayStyle.None;
         gameScreen.style.display = host.OnTitle ? DisplayStyle.None : DisplayStyle.Flex;
-        pauseOverlay.style.display = !host.OnTitle && host.Paused && !host.ShowHelp
+        pauseOverlay.style.display = !host.OnTitle && host.Paused && !host.ShowHelp && !ended
             ? DisplayStyle.Flex : DisplayStyle.None;
-        endOverlay.style.display = !host.OnTitle && host.Sim.Phase != Phase.Playing
+        endOverlay.style.display = !host.OnTitle && ended && !host.ShowHelp
             ? DisplayStyle.Flex : DisplayStyle.None;
         helpOverlay.style.display = host.ShowHelp ? DisplayStyle.Flex : DisplayStyle.None;
 
         // 开始界面选中态
+        int mode = Mode();
         for (int i = 0; i < factionCards.Count; i++)
         {
-            bool sel = host.TitleMode == i;
+            bool sel = mode == i;
             factionCards[i].style.backgroundColor = sel ? Panel2 : Panel;
             SetBorder(factionCards[i], sel ? FactionColor(i) : Line, sel ? 2f : 1f);
         }
-        titleStartLabel.text = "以" + GameBootstrap.FactionNames[host.TitleMode] + "开始  →";
+        titleStartLabel.text = "以" + GameBootstrap.FactionNames[mode] + "开始  →";
 
-        if (host.OnTitle) return;
-        var sim = host.Sim;
-        if (builtMode != host.Mode || cardRows.Count == 0) RebuildCardRows();
+        if (host.OnTitle || sim == null) return;
 
-        resEnergy.text = sim.Energy.ToString("0");
-        resCore.text = sim.Core + " /100";
-        int grey = 0; foreach (bool g in sim.Grey) if (g) grey++;
-        resGrey.text = grey + " 格";
-        topMeta.text = "零件 " + sim.Parts + "   E " + sim.ELevel + "   备战席 " + sim.Bench.Count + " / 5";
-        waveLabel.text = (sim.Phase == Phase.Playing ? "交战" : "结算") + "  " +
-                         sim.Wave.ToString("00") + " / " + sim.TotalWaves.ToString("00");
+        // 卡牌库：卡池签名（模式+卡 id 序列）变化才重建，冷却/费用逐帧刷新。
+        string cardSig = mode + "|" + string.Join(",", CardIds(sim));
+        if (cardSig != builtCardSignature)
+        {
+            builtCardSignature = cardSig;
+            RebuildCardRows(sim);
+        }
+        string modSig = ModSignature(sim);
+        if (modSig != builtModSignature)
+        {
+            builtModSignature = modSig;
+            RebuildModButtons(sim);
+        }
+        string benchSig = BenchSignature(sim);
+        if (benchSig != builtBenchSignature)
+        {
+            builtBenchSignature = benchSig;
+            RebuildBenchSlots(sim);
+        }
+
+        double eps = sim.EnergyPerSecond();
+        resEnergy.text = sim.Energy.ToString("0") + "  (" + (eps >= 0 ? "+" : "") + eps.ToString("0.0") + "/s)";
+        resCore.text = sim.Core.ToString("0") + " / " + sim.CoreMax.ToString("0");
+        resParts.text = sim.Warehouse.Count.ToString();
+        topMeta.text = "E " + sim.ELevel + "   备战席 " + sim.Bench.Count + " / 5" +
+                       "   单位 " + sim.Units.Count + "   敌人 " + sim.Enemies.Count +
+                       "   得分 " + sim.Score;
+        waveLabel.text = WaveText(sim);
         pauseBtn.text = host.Paused ? "▶" : "Ⅱ";
         speedBtn.text = host.Speed + "×";
-        coachLabel.text = host.CoachText;
-        gearTitle.text = "改造齿轮  GEARS · 零件 " + sim.Parts;
+        coachLabel.text = host.CoachText ?? "";
+        errorLabel.text = string.IsNullOrEmpty(sim.LastError) ? "" : "⚠ " + sim.LastError;
+        errorLabel.style.display = string.IsNullOrEmpty(sim.LastError)
+            ? DisplayStyle.None : DisplayStyle.Flex;
+        gearTitle.text = "改造仓库  GEARS · 零件 " + sim.Warehouse.Count;
 
-        foreach (var kv in cardRows)
+        bool prep = sim.Phase == SimPhase.Prep;
+        startWaveBtn.style.display = prep ? DisplayStyle.Flex : DisplayStyle.None;
+        if (prep)
+            startWaveBtn.text = "开始第 " + (sim.WaveIndex + 1) + " 波  ▶  剩 " +
+                                Math.Max(0, sim.PrepRemaining).ToString("0") + "s";
+
+        foreach (CardSlot slot in sim.Cards)
         {
-            bool sel = host.Selected == kv.Key && host.SelectedMod < 0 && !host.RecallMode;
+            if (slot == null || slot.Def == null) continue;
+            CardRowRefs refs;
+            if (!cardRows.TryGetValue(slot.DefId, out refs)) continue;
+            bool sel = host.SelectedCardId == slot.DefId &&
+                       string.IsNullOrEmpty(host.SelectedModId) && !host.RecallMode &&
+                       host.BenchSelectedId <= 0;
+            refs.Btn.style.backgroundColor = sel ? Panel2 : Panel;
+            SetBorder(refs.Btn, sel ? CardFactionColor(slot.Def.Faction) : Line, sel ? 2f : 1f);
+            double cost = sim.EffectiveCost(slot.Def);
+            bool affordable = sim.Energy >= cost;
+            bool ready = slot.Cooldown <= 0;
+            refs.Cost.text = cost.ToString("0");
+            refs.Cost.style.color = affordable ? Plant : Danger;
+            refs.Btn.style.opacity = ready && affordable ? 1f : 0.6f;
+            string kind = string.IsNullOrEmpty(slot.Def.Kind) ? "" : " · " + slot.Def.Kind;
+            string costNote = Math.Abs(cost - slot.Def.Cost) > 0.5
+                ? " · 原价 " + slot.Def.Cost.ToString("0") : "";
+            refs.Sub.text = !ready
+                ? "冷却 " + slot.Cooldown.ToString("0") + "s" + kind + costNote
+                : affordable ? "就绪" + kind + costNote : "能量不足" + kind + costNote;
+        }
+        foreach (var kv in modBtns)
+        {
+            bool sel = host.SelectedModId == kv.Key;
             kv.Value.style.backgroundColor = sel ? Panel2 : Panel;
-            SetBorder(kv.Value, sel ? FactionColor((int)host.Mode) : Line, sel ? 2f : 1f);
-            double cd = sim.CardCooldown[kv.Key];
-            cardCdLabels[kv.Key].text = cd > 0 ? "冷却 " + cd.ToString("0") + "s" : "就绪";
+            SetBorder(kv.Value, sel ? Chaos : Line, sel ? 2f : 1f);
         }
-        for (int i = 0; i < modBtns.Count; i++)
-        {
-            bool sel = host.SelectedMod == i;
-            modBtns[i].style.backgroundColor = sel ? Panel2 : Panel;
-            SetBorder(modBtns[i], sel ? Chaos : Line, sel ? 2f : 1f);
-        }
+        recallBtn.text = host.RecallMode ? "回收中 · 点场上单位（再点取消）" : "回收重部署（备战席）";
         recallBtn.style.backgroundColor = host.RecallMode ? Panel2 : Panel;
         SetBorder(recallBtn, host.RecallMode ? Human : Line, host.RecallMode ? 2f : 1f);
 
+        RefreshInspector(sim);
+        if (ended) RefreshEnd(sim);
+    }
+
+    private static List<string> CardIds(CanonicalSimulation sim)
+    {
+        var ids = new List<string>();
+        foreach (CardSlot slot in sim.Cards)
+            if (slot != null && !string.IsNullOrEmpty(slot.DefId)) ids.Add(slot.DefId);
+        return ids;
+    }
+
+    private static string ModSignature(CanonicalSimulation sim)
+    {
+        var counts = new Dictionary<string, int>();
+        var order = new List<string>();
+        foreach (string modId in sim.Warehouse)
+        {
+            if (string.IsNullOrEmpty(modId)) continue;
+            int n;
+            if (counts.TryGetValue(modId, out n)) counts[modId] = n + 1;
+            else { counts[modId] = 1; order.Add(modId); }
+        }
+        var parts = new List<string>();
+        foreach (string id in order) parts.Add(id + "x" + counts[id]);
+        return string.Join(",", parts.ToArray());
+    }
+
+    private string BenchSignature(CanonicalSimulation sim)
+    {
+        var parts = new List<string>();
+        for (int i = 0; i < 5; i++)
+        {
+            if (i < sim.Bench.Count && sim.Bench[i] != null)
+            {
+                var u = sim.Bench[i];
+                parts.Add(u.Id + ":" + u.Hp.ToString("0") + ":" +
+                          (host.BenchSelectedId == u.Id ? "1" : "0"));
+            }
+            else parts.Add("-");
+        }
+        return string.Join(",", parts.ToArray());
+    }
+
+    private void RebuildBenchSlots(CanonicalSimulation sim)
+    {
         for (int i = 0; i < benchSlots.Count; i++)
         {
-            benchSlots[i].Clear();
-            if (i < sim.Bench.Count)
+            var slotBtn = benchSlots[i];
+            slotBtn.Clear();
+            benchSlotUnitIds[i] = -1;
+            if (i < sim.Bench.Count && sim.Bench[i] != null)
             {
-                var icon = new VisualElement();
-                icon.style.width = 34f; icon.style.height = 34f;
-                icon.pickingMode = PickingMode.Ignore;
-                var tex = host.IconTexture(ArtMap.IconPath(sim.Bench[i].Card));
-                if (tex != null) icon.style.backgroundImage = new StyleBackground(tex);
-                benchSlots[i].Add(icon);
-                benchSlots[i].Add(L(GameBootstrap.CardShort(sim.Bench[i].Card), 11, TextCol));
+                var u = sim.Bench[i];
+                benchSlotUnitIds[i] = u.Id;
+                bool sel = host.BenchSelectedId == u.Id;
+                slotBtn.style.backgroundColor = sel ? Panel2 : Panel;
+                SetBorder(slotBtn, sel ? FactionColor(Mode()) : Line, sel ? 2f : 1f);
+                string name = u.Def != null && !string.IsNullOrEmpty(u.Def.Name) ? u.Def.Name : "?";
+                slotBtn.Add(L(name.Length > 4 ? name.Substring(0, 4) : name, 12, TextCol, true));
+                slotBtn.Add(L(u.Hp.ToString("0") + " HP", 10, Dim));
+            }
+            else
+            {
+                slotBtn.style.backgroundColor = Panel;
+                SetBorder(slotBtn, Line, 1f);
+                slotBtn.Add(L("空", 12, Dim));
             }
         }
+    }
 
+    private void RefreshInspector(CanonicalSimulation sim)
+    {
         var insp = host.Inspected;
-        if (insp != null && insp.Alive)
+        if (insp == null || insp.Hp <= 0)
         {
-            inspectorPanel.style.display = DisplayStyle.Flex;
-            SetBorder(inspectorPanel, FactionColor((int)host.Mode), 1f);
-            inspectorTitle.text = GameBootstrap.CardName(insp.Card);
-            inspectorBody.text =
-                "生命 " + insp.Hp.ToString("0") + " / " + insp.MaxHp.ToString("0") +
-                "\n护盾 " + insp.Shield.ToString("0") +
-                "\n稳定性 " + insp.Stability + (insp.Stability <= 30 ? "（过载）" : "") +
-                "\n基因槽 " + (insp.ModG ?? "空") + "\n机械槽 " + (insp.ModM ?? "空") +
-                "\n位置 " + (insp.Col + 1) + "," + (insp.Row + 1) + (insp.Phased ? "\n虚化中" : "");
+            inspectorPanel.style.display = DisplayStyle.None;
+            return;
         }
-        else inspectorPanel.style.display = DisplayStyle.None;
+        inspectorPanel.style.display = DisplayStyle.Flex;
+        SetBorder(inspectorPanel,
+                  insp.Def != null ? CardFactionColor(insp.Def.Faction) : FactionColor(Mode()), 1f);
+        inspectorTitle.text = insp.Def != null ? insp.Def.Name : "单位";
+        bool onBench = sim.Bench.Contains(insp);
+        string where = onBench ? "备战席"
+            : insp.Row >= 0 && insp.Col >= 0
+                ? "位置 " + (insp.Col + 1) + "," + (insp.Row + 1) : "场上";
+        inspectorBody.text =
+            (insp.Def != null && !string.IsNullOrEmpty(insp.Def.En) ? insp.Def.En + "\n" : "") +
+            "生命 " + insp.Hp.ToString("0") + " / " + insp.MaxHp.ToString("0") +
+            "\n护盾 " + insp.Shield.ToString("0") +
+            "\n稳定性 " + insp.Stability.ToString("0") + (insp.Stability < 40 ? "（过载）" : "") +
+            "\n基因槽 " + ModDisplayName(insp.ModG) +
+            "\n机械槽 " + ModDisplayName(insp.ModM) +
+            "\n" + where +
+            (insp.Def != null && !string.IsNullOrEmpty(insp.Def.Desc) ? "\n\n" + insp.Def.Desc : "");
+    }
 
-        if (sim.Phase != Phase.Playing)
+    private static string WaveText(CanonicalSimulation sim)
+    {
+        string total = sim.WaveIndex < sim.TotalWaves ? sim.TotalWaves.ToString("00") : "∞";
+        switch (sim.Phase)
         {
-            bool won = sim.Phase == Phase.Won;
-            endSeal.text = won ? "✓" : "✕";
-            endSeal.style.color = won ? Plant : Danger;
-            endKicker.text = won ? "SECTOR SECURED" : "SECTOR LOST";
-            endTitle.text = won ? "草坪守住了" : "核心失守";
-            endBody.text = Review.Generate(sim);
+            case SimPhase.Prep:
+                return "备战  第 " + (sim.WaveIndex + 1).ToString("00") + " / " + total +
+                       " 波 · " + Math.Max(0, sim.PrepRemaining).ToString("0") + "s";
+            case SimPhase.Wave:
+                return "交战  " + (sim.WaveIndex + 1).ToString("00") + " / " + total;
+            case SimPhase.Won:
+                return "结算  胜利";
+            default:
+                return "结算  失守";
         }
+    }
+
+    private void RefreshEnd(CanonicalSimulation sim)
+    {
+        bool won = sim.Phase == SimPhase.Won;
+        string sig = Mode() + "|" + sim.Phase + "|" + sim.Score + "|" + sim.StatKills + "|" + sim.StatLeaks;
+        if (sig == builtEndSignature) return;
+        builtEndSignature = sig;
+        endSeal.text = won ? "✓" : "✕";
+        endSeal.style.color = won ? Plant : Danger;
+        endKicker.text = won ? "SECTOR SECURED" : "SECTOR LOST";
+        endTitle.text = won ? "草坪守住了" : "核心失守";
+        var lines = new List<string>
+        {
+            "协议：" + GameBootstrap.FactionNames[Mode()],
+            "得分：" + sim.Score,
+            "肃清波次：" + sim.ClearedWave + " / " + sim.TotalWaves,
+            "击杀：" + sim.StatKills + "    漏怪：" + sim.StatLeaks,
+            "核心完整度：" + sim.Core.ToString("0") + " / " + sim.CoreMax.ToString("0") +
+                "    剩余能量：" + sim.Energy.ToString("0"),
+            "场上单位：" + sim.Units.Count + "    备战席：" + sim.Bench.Count +
+                "    仓库零件：" + sim.Warehouse.Count + "    E：" + sim.ELevel,
+            "",
+            "复盘：",
+        };
+        if (won)
+        {
+            lines.Add(sim.StatLeaks == 0
+                ? "零漏怪通关，防线完整。可以挑战更高协议或混沌无尽，冲击得分。"
+                : "核心守住了，但有 " + sim.StatLeaks + " 次漏怪。下次在备战阶段先补齐漏怪的行，再提前开波换取节奏。");
+            if (sim.Warehouse.Count > 0)
+                lines.Add("仓库还剩 " + sim.Warehouse.Count + " 个改造零件未用——更早安装能把优势滚起来，注意双槽稳定性别跌破 40。");
+        }
+        else
+        {
+            lines.Add("在第 " + (sim.WaveIndex + 1) + " 波失守，已肃清 " + sim.ClearedWave + " 波。");
+            lines.Add(sim.StatLeaks > 0
+                ? "漏怪 " + sim.StatLeaks + " 次是核心掉血的主因：检查每行前排与减速/控制覆盖，备战阶段优先补空行。"
+                : "没有漏怪却失守，多半是精英直接拆核心：提前留能量与战术卡应对精英波。");
+            if (sim.Bench.Count > 0)
+                lines.Add("备战席还有 " + sim.Bench.Count + " 个单位没上场——回收后记得及时重新部署。");
+            if (sim.Warehouse.Count > 0)
+                lines.Add("仓库积压 " + sim.Warehouse.Count + " 个零件：改造装到主力身上才有价值，单槽安装不会触发过载。");
+        }
+        endBody.text = string.Join("\n", lines.ToArray());
     }
 
     private void ApplySafeArea()

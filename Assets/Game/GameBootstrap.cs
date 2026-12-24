@@ -1,67 +1,28 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using GeneGearSim;
+using GeneGearSim.Canonical;
 
-// 表现层入口（UI Toolkit 版）：模拟推进 + 3D 模型同步 + 战场标签层。
-// 全部界面在 ToolkitUi（原生 UI Toolkit，移动端可支持）；本类只保留
-// 状态与命令转发，模拟命令接口不变。OnGUI 只画背景与单位/敌人标签，
-// 不接收点击——战场点击由 ToolkitUi 的透明层捕获并换算格子。
-public sealed partial class GameBootstrap : MonoBehaviour
+// 唯一入口（Canonical 重构版）：CanonicalSimulation 为唯一模拟核心。
+// 本类负责状态/命令转发、模拟推进、存档/音频、3D 模型同步与战场标签层；
+// 全部界面在 ToolkitUi（原生 UI Toolkit）。旧 M1 Simulation 已删除。
+public sealed class GameBootstrap : MonoBehaviour
 {
-    public Simulation Sim { get; private set; }
-    public ProtocolMode Mode { get; private set; } = ProtocolMode.Symbiosis;
-    public CardId Selected { get; private set; } = CardId.Sprout;
-    public int SelectedMod { get; private set; } = -1;
-    public bool RecallMode { get; private set; }
+    public CanonicalSimulation Sim { get; private set; }
+    public int ModeIndex { get; private set; }
     public bool OnTitle { get; private set; } = true;
     public bool ShowHelp { get; private set; }
     public bool Paused { get; private set; }
     public int Speed { get; private set; } = 1;
-    public int TitleMode { get; private set; }
-    public Unit Inspected { get; private set; }
-    public string CoachText
-    {
-        get { return feed.Count > 0 ? feed[feed.Count - 1] : "选择右侧一张卡，再点击草坪空格部署单位。冷却中的卡也可以先预选。"; }
-    }
+    public string SelectedCardId { get; private set; }
+    public string SelectedModId { get; private set; }
+    public bool RecallMode { get; private set; }
+    public int BenchSelectedId { get; private set; } = -1;
+    public CanonicalUnit Inspected { get; private set; }
+    public string CoachText { get { return feed.Count > 0 ? feed[feed.Count - 1] : "选择右侧一张卡，再点击草坪空格部署。"; } }
 
-    // 与工程内 GameBootstrap.Canonical/Codex 分部类的兼容别名
-    private Simulation sim { get { return Sim; } set { Sim = value; } }
-    private ProtocolMode mode { get { return Mode; } set { Mode = value; } }
-    private int speed { get { return Speed; } set { Speed = value; } }
-    private bool paused { get { return Paused; } set { Paused = value; } }
-    private bool showHelp { get { return ShowHelp; } set { ShowHelp = value; } }
-    private bool onTitle { get { return OnTitle; } set { OnTitle = value; } }
-    private int selectedMod { get { return SelectedMod; } set { SelectedMod = value; } }
-    private bool recallMode { get { return RecallMode; } set { RecallMode = value; } }
-    private CardId selected { get { return Selected; } set { Selected = value; } }
-    private float acc;
-    private int unlockedWave = 1;
-    private ToolkitUi ui;
-    private float uiTimer;
-    private readonly List<string> feed = new List<string>();
-    private readonly Dictionary<string, Texture2D> iconCache = new Dictionary<string, Texture2D>();
-
-    private static readonly Dictionary<CardId, string> Names = new Dictionary<CardId, string>
-    {
-        { CardId.SymAmp, "光合增幅器" }, { CardId.Sprout, "芽孢射手" }, { CardId.WoodWall, "实木壁垒" },
-        { CardId.PurgeSpore, "净化粉末" }, { CardId.VineWeaver, "藤网编织者" },
-        { CardId.OilWell, "石油矿井" }, { CardId.Infantry, "动员步兵" }, { CardId.Sniper, "狙击手" },
-        { CardId.ElecAmp, "电能增幅器" }, { CardId.ShieldTroop, "电磁护盾兵" },
-        { CardId.SpaceAcc, "空间蓄能器" }, { CardId.Marker, "标记观察者" },
-        { CardId.Frequency, "频域观察者" }, { CardId.PhaseAnchor, "相位锚" }, { CardId.ObsNode, "观测节点(门)" }, { CardId.SpaceObserver, "空间观察者" },
-    };
-    private static readonly Dictionary<CardId, string> Short = new Dictionary<CardId, string>
-    {
-        { CardId.SymAmp, "增幅" }, { CardId.Sprout, "芽孢" }, { CardId.WoodWall, "壁垒" },
-        { CardId.PurgeSpore, "净化" }, { CardId.VineWeaver, "藤网" },
-        { CardId.OilWell, "矿井" }, { CardId.Infantry, "步兵" }, { CardId.Sniper, "狙击" },
-        { CardId.ElecAmp, "电增" }, { CardId.ShieldTroop, "护盾" },
-        { CardId.SpaceAcc, "蓄能" }, { CardId.Marker, "标记" },
-        { CardId.Frequency, "频域" }, { CardId.PhaseAnchor, "相锚" }, { CardId.ObsNode, "节点" }, { CardId.SpaceObserver, "空间" },
-    };
-    public static string CardName(CardId c) { string s; return Names.TryGetValue(c, out s) ? s : c.ToString(); }
-    public static string CardShort(CardId c) { string s; return Short.TryGetValue(c, out s) ? s : c.ToString(); }
-
+    public static readonly string[] FactionIds = { "plant", "human", "third", "chaos" };
     public static readonly string[] FactionNames = { "共生协议", "方舟协议", "观测协议", "混沌协议" };
     public static readonly string[] FactionTags = { "SYMBIOSIS ACCORD", "ARKFALL ACCORD", "OBSERVER ACCORD", "CHAOS ACCORD" };
     public static readonly string[] FactionStyle = { "群落共生 · 藤网资源", "全局强化 · 腐败隔离", "观测网络 · 引力扭曲", "无尽防守 · 三系混编" };
@@ -74,59 +35,93 @@ public sealed partial class GameBootstrap : MonoBehaviour
         "观测节点编织光束网络，标记与引力牵引敌人的走位。",
         "三系卡牌同时开放，地图扩张、波次无尽，每一波都更重。" };
 
+    private float acc, uiTimer, modelTimer, saveTimer;
+    private ToolkitUi ui;
+    private GameObject modelRoot;
+    private bool resultRecorded;
+    private readonly List<string> feed = new List<string>();
+    private readonly Dictionary<string, Texture2D> iconCache = new Dictionary<string, Texture2D>();
+
     private void Start()
     {
         if (Camera.main == null)
         {
-            var camObj = new GameObject("Main Camera");
-            camObj.tag = "MainCamera";
-            var cam = camObj.AddComponent<Camera>();
+            var camGo = new GameObject("Main Camera");
+            camGo.tag = "MainCamera";
+            var cam = camGo.AddComponent<Camera>();
             cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = Color.black;
+            cam.backgroundColor = new Color(0.027f, 0.039f, 0.043f);
+            camGo.transform.position = new Vector3(0f, 0f, -10f);
         }
-        unlockedWave = PlayerPrefs.GetInt("gg_m0_unlocked", 1);
-        NewGame(Mode);
+        GglfAudio.Init(gameObject);
+        NewGame(0);
+        OnTitle = true;
         ui = gameObject.AddComponent<ToolkitUi>();
         ui.Init(this);
     }
 
-    private void NewGame(ProtocolMode m)
+    private void NewGame(int modeIndex)
     {
-        Mode = m;
-        Sim = new Simulation((uint)(12345 + System.Environment.TickCount % 100000), m);
-        foreach (CardId c in System.Enum.GetValues(typeof(CardId)))
-            if (Simulation.CardInMode(m, c) && c != CardId.PurgeSpore) { Selected = c; break; }
-        SelectedMod = -1; RecallMode = false; Inspected = null; Paused = false;
+        ModeIndex = modeIndex;
+        Sim = new CanonicalSimulation(FactionIds[modeIndex],
+            (uint)(12345 + Environment.TickCount % 100000));
+        SelectedCardId = Sim.Cards.Count > 0 ? Sim.Cards[0].DefId : null;
+        SelectedModId = null; RecallMode = false; BenchSelectedId = -1; Inspected = null;
+        Paused = false; ShowHelp = false; Speed = 1; acc = 0f; resultRecorded = false;
+        feed.Clear();
+        feed.Add(FactionNames[modeIndex] + " · 选卡后点击草坪部署，布防结束后开始波次。");
+        CanonicalSaveSystem.Clear(TitleProgress.CurrentSlot);
     }
 
-    // ---------- ToolkitUi 回调 ----------
-    public void SelectTitleMode(int i) { TitleMode = i; ui.Refresh(); }
-    public void StartFromTitle()
-    {
-        OnTitle = false;
-        NewGame((ProtocolMode)TitleMode);
-        feed.Clear();
-        feed.Add("选择右侧一张卡，再点击草坪空格部署单位。");
-        ui.Refresh();
-    }
+    public void SelectTitleMode(int i) { ModeIndex = i; if (ui != null) ui.Refresh(); }
+    public void StartFromTitle() { NewGame(ModeIndex); OnTitle = false; ui.Refresh(); }
     public void BackToTitle() { OnTitle = true; Paused = false; ShowHelp = false; ui.Refresh(); }
-    public void Restart() { NewGame(Mode); ui.Refresh(); }
+    public void Restart() { NewGame(ModeIndex); OnTitle = false; ui.Refresh(); }
     public void TogglePause() { Paused = !Paused; ui.Refresh(); }
     public void CycleSpeed() { Speed = Speed >= 8 ? 1 : Speed * 2; ui.Refresh(); }
     public void SetHelp(bool show) { ShowHelp = show; ui.Refresh(); }
-    public void SelectCard(CardId c) { Selected = c; SelectedMod = -1; RecallMode = false; ui.Refresh(); }
-    public void SelectMod(int i) { SelectedMod = i; RecallMode = false; ui.Refresh(); }
-    public void ToggleRecall() { RecallMode = true; SelectedMod = -1; ui.Refresh(); }
+    public void SelectCard(string id) { SelectedCardId = id; SelectedModId = null; RecallMode = false; BenchSelectedId = -1; ui.Refresh(); }
+    public void SelectMod(string id) { SelectedModId = id; RecallMode = false; BenchSelectedId = -1; ui.Refresh(); }
+    public void ToggleRecall() { RecallMode = true; SelectedModId = null; BenchSelectedId = -1; ui.Refresh(); }
+    public void SelectBench(int unitId) { BenchSelectedId = unitId; RecallMode = false; SelectedModId = null; ui.Refresh(); }
     public void CloseInspector() { Inspected = null; ui.Refresh(); }
+    public void StartWaveNow()
+    {
+        if (Sim.Phase == SimPhase.Prep)
+        {
+            int bonus = Sim.EarlyStartWave();
+            feed.Add("第 " + Sim.ActiveWaveId + " 波开始" + (bonus > 0 ? "，提前布防奖励 " + bonus + " 能量。" : "。"));
+        }
+        ui.Refresh();
+    }
 
     public void BoardClicked(int col, int row)
     {
-        var u = Sim.UnitAt(col, row);
+        if (OnTitle || Paused || ShowHelp) return;
+        if (Sim.Phase == SimPhase.Won || Sim.Phase == SimPhase.Lost) return;
+        if (RecallMode)
+        {
+            if (Sim.RecallUnitAt(row, col)) feed.Add("单位已回收至备战席。");
+            else feed.Add("该格没有可回收单位。");
+            RecallMode = false;
+        }
+        else if (BenchSelectedId >= 0)
+        {
+            if (Sim.TryDeployBench(BenchSelectedId, row, col)) { feed.Add("备战席单位重新部署。"); BenchSelectedId = -1; }
+            else feed.Add(Sim.LastError.Length > 0 ? Sim.LastError : "无法在此部署。");
+        }
+        else if (SelectedModId != null)
+        {
+            if (Sim.TryEquip(SelectedModId, row, col)) { feed.Add("改造已安装。"); SelectedModId = null; }
+            else feed.Add(Sim.LastError.Length > 0 ? Sim.LastError : "无法安装改造。");
+        }
+        else if (SelectedCardId != null)
+        {
+            var verdict = Sim.PlayCard(SelectedCardId, row, col);
+            if (!verdict.Ok) feed.Add(verdict.Reason.Length > 0 ? verdict.Reason : "无法部署。");
+        }
+        var u = Sim.UnitAtCell(row, col);
         if (u != null) Inspected = u;
-        if (RecallMode) Sim.Apply(Command.Recall(Sim.Tick, col, row));
-        else if (SelectedMod >= 0) Sim.Apply(Command.Equip(Sim.Tick, SelectedMod, col, row));
-        else if (Sim.Apply(Command.Deploy(Sim.Tick, Selected, col, row)))
-            feed.Add("部署 " + CardName(Selected) + " @ " + (col + 1) + "," + (row + 1));
         ui.Refresh();
     }
 
@@ -137,146 +132,144 @@ public sealed partial class GameBootstrap : MonoBehaviour
         if (!iconCache.TryGetValue(path, out t))
         {
             t = Resources.Load<Texture2D>(path);
-            if (t == null) { var sprite = Resources.Load<Sprite>(path); t = sprite != null ? sprite.texture : null; }
+            if (t == null) { var s = Resources.Load<Sprite>(path); t = s != null ? s.texture : null; }
             iconCache[path] = t;
         }
         return t;
     }
 
-    // ---------- 模拟推进与模型同步 ----------
-    private GameObject modelRoot;
-    private float modelTimer;
+    // 背景草坪平台透视投影（与背景图梯形对齐，行列数随 Canonical 地图扩张）
+    public static Vector2 CellCenter(float colF, int row, int rows, int cols)
+    {
+        float u = (colF + 0.5f) / cols;
+        float v = (row + 0.5f) / rows;
+        float vv = v * v * 0.35f + v * 0.65f; // 近行更高
+        float topX = Mathf.Lerp(0.303f, 0.708f, u);
+        float botX = Mathf.Lerp(0.103f, 0.874f, u);
+        float x = Mathf.Lerp(topX, botX, vv) * Screen.width;
+        float y = Mathf.Lerp(0.320f, 0.825f, vv) * Screen.height;
+        return new Vector2(x, y);
+    }
+
+    public static bool ScreenToCell(Vector2 screenPos, int rows, int cols, out int col, out int row)
+    {
+        col = -1; row = -1;
+        float best = float.MaxValue;
+        for (int r = 0; r < rows; r++)
+            for (int c = 0; c < cols; c++)
+            {
+                float d = Vector2.Distance(screenPos, CellCenter(c, r, rows, cols));
+                if (d < best) { best = d; col = c; row = r; }
+            }
+        return best < Screen.width * 0.09f;
+    }
+
+    private void Update()
+    {
+        if (Sim == null) return;
+        if (!OnTitle && !Paused && !ShowHelp &&
+            (Sim.Phase == SimPhase.Prep || Sim.Phase == SimPhase.Wave))
+        {
+            acc += Time.deltaTime * Speed;
+            while (acc >= CanonicalSimulation.DefaultStep)
+            {
+                Sim.Step();
+                acc -= (float)CanonicalSimulation.DefaultStep;
+            }
+            if (Sim.SoundEvents.Count > 0)
+            {
+                for (int i = 0; i < Sim.SoundEvents.Count; i++) GglfAudio.Play(Sim.SoundEvents[i]);
+                Sim.SoundEvents.Clear();
+            }
+            saveTimer += Time.deltaTime;
+            if (saveTimer > 12f) { saveTimer = 0f; CanonicalSaveSystem.Save(Sim, TitleProgress.CurrentSlot); }
+        }
+        if ((Sim.Phase == SimPhase.Won || Sim.Phase == SimPhase.Lost) && !resultRecorded && !OnTitle)
+        {
+            resultRecorded = true;
+            string fid = FactionIds[ModeIndex];
+            if (Sim.Phase == SimPhase.Won) TitleProgress.RecordWin(fid); else TitleProgress.RecordFail(fid);
+            TitleProgress.RecordBest(fid, Sim.Score);
+            TitleProgress.RecordWave(fid, Sim.ClearedWave);
+            CanonicalSaveSystem.Clear(TitleProgress.CurrentSlot);
+            if (ui != null) ui.Refresh();
+        }
+        modelTimer += Time.deltaTime;
+        if (modelTimer > 0.4f) { modelTimer = 0f; SyncModels(); }
+        uiTimer += Time.deltaTime;
+        if (uiTimer > 0.25f && ui != null) { uiTimer = 0f; ui.Refresh(); }
+    }
+
     private void SyncModels()
     {
         if (modelRoot == null) modelRoot = new GameObject("RuntimeUnitModels");
         for (int i = modelRoot.transform.childCount - 1; i >= 0; i--)
             Destroy(modelRoot.transform.GetChild(i).gameObject);
-        var cam = Camera.main; if (cam == null) return;
-        float[] rowEdge = { 0.320f, 0.385f, 0.455f, 0.535f, 0.635f, 0.825f };
-        System.Func<float, int, Vector3> World = (u, r) =>
-        {
-            float v = (rowEdge[r] + rowEdge[r + 1]) * 0.5f;
-            float vv = (v - 0.320f) / 0.505f;
-            float x = Mathf.Lerp(Mathf.Lerp(0.303f, 0.708f, u), Mathf.Lerp(0.103f, 0.874f, u), vv);
-            return cam.ViewportToWorldPoint(new Vector3(x, 1f - v, 8f));
-        };
+        var cam = Camera.main;
+        if (cam == null || OnTitle) return;
         foreach (var u in Sim.Units)
         {
             if (!u.Alive) continue;
             var pose = u.Hp < u.MaxHp * 0.5 ? UnitModelFactory.Pose.Wounded
-                     : u.CooldownLeft > 0.6 ? UnitModelFactory.Pose.Attack : UnitModelFactory.Pose.Idle;
-            var m = UnitModelFactory.Build(u.Card, pose);
-            m.transform.SetParent(modelRoot.transform);
-            m.transform.position = World((u.Col + 0.5f) / Simulation.Cols, u.Row) + Vector3.down * 0.45f;
-            float sc = 0.32f + 0.1f * u.Row; m.transform.localScale = Vector3.one * sc;
+                     : u.Cooldown > 0.6 ? UnitModelFactory.Pose.Attack : UnitModelFactory.Pose.Idle;
+            var m = UnitModelFactory.Build(u.Def != null ? u.Def.Faction : FactionIds[ModeIndex], pose);
+            Place(m, cam, u.Col, u.Row);
         }
         foreach (var e in Sim.Enemies)
         {
             if (!e.Alive) continue;
             var pose = e.Hp < e.MaxHp * 0.5 ? UnitModelFactory.Pose.Wounded
-                     : e.AttackLeft > 0.6 ? UnitModelFactory.Pose.Attack : UnitModelFactory.Pose.Idle;
-            var m = UnitModelFactory.Build(e.Kind, pose);
-            m.transform.SetParent(modelRoot.transform);
-            m.transform.position = World(Mathf.Clamp01((float)e.X / Simulation.Cols), e.Row) + Vector3.down * 0.45f;
-            float sc = 0.32f + 0.1f * e.Row; m.transform.localScale = Vector3.one * sc;
+                     : e.AttackCooldown > 0.6 ? UnitModelFactory.Pose.Attack : UnitModelFactory.Pose.Idle;
+            var m = UnitModelFactory.Build("enemy", pose);
+            Place(m, cam, (float)e.ColF - 0.5f, e.Row);
             m.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
         }
     }
 
-    private void Update()
+    private void Place(GameObject m, Camera cam, float colF, int row)
     {
-        modelTimer += Time.deltaTime;
-        if (modelTimer > 0.4f) { modelTimer = 0f; SyncModels(); }
-        uiTimer += Time.deltaTime;
-        if (uiTimer > 0.15f && ui != null) { uiTimer = 0f; ui.Refresh(); }
-        if (OnTitle || Paused || ShowHelp) return;
-        acc += Time.deltaTime * Speed;
-        while (acc >= Simulation.Dt) { Sim.Step(); acc -= (float)Simulation.Dt; }
-        if (Sim.Phase == Phase.Won && unlockedWave < 2)
-        {
-            unlockedWave = 2;
-            PlayerPrefs.SetInt("gg_m0_unlocked", unlockedWave);
-            PlayerPrefs.Save();
-        }
+        m.transform.SetParent(modelRoot.transform);
+        var c = CellCenter(colF, row, Sim.Rows, Sim.Cols);
+        var world = cam.ScreenToWorldPoint(new Vector3(c.x, Screen.height - c.y, 8f));
+        m.transform.position = world + Vector3.down * 0.4f;
+        float sc = 0.30f + 0.35f * row / Math.Max(1, Sim.Rows - 1);
+        m.transform.localScale = Vector3.one * sc;
     }
 
-    // ---------- 战场标签层（IMGUI 只画不点）----------
-    private GUIStyle labelStyle, smallStyle;
-    private Texture2D whiteTex;
     private void OnGUI()
     {
-        if (OnTitle) return;
-        float W = Screen.width, H = Screen.height;
         var bg = IconTexture("Art/Background/canyon_wetland");
-        if (bg != null) GUI.DrawTexture(new Rect(0, 0, W, H), bg, ScaleMode.StretchToFill);
-        if (labelStyle == null)
+        if (bg != null) GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), bg, ScaleMode.StretchToFill);
+        if (OnTitle || Sim == null) return;
+        foreach (var u in Sim.Units)
         {
-            labelStyle = new GUIStyle(GUI.skin.label);
-            labelStyle.fontSize = 13; labelStyle.alignment = TextAnchor.MiddleCenter;
-            labelStyle.normal.textColor = Color.white; labelStyle.wordWrap = true;
-            smallStyle = new GUIStyle(labelStyle); smallStyle.fontSize = 11;
-            whiteTex = new Texture2D(1, 1); whiteTex.SetPixel(0, 0, Color.white); whiteTex.Apply();
+            if (!u.Alive) continue;
+            var c = CellCenter(u.Col, u.Row, Sim.Rows, Sim.Cols);
+            DrawLabel(c, u.Def != null ? u.Def.Name : u.CardId, (float)(u.Hp / Math.Max(1, u.MaxHp)));
         }
-
-        float[] rowEdge = { 0.320f, 0.385f, 0.455f, 0.535f, 0.635f, 0.825f };
-        System.Func<float, float, Vector2> Proj = (u, v) =>
-        {
-            float topX = Mathf.Lerp(0.303f, 0.708f, u);
-            float botX = Mathf.Lerp(0.103f, 0.874f, u);
-            return new Vector2(Mathf.Lerp(topX, botX, v) * W, Mathf.Lerp(0.320f, 0.825f, v) * H);
-        };
-        System.Func<int, int, Vector2> CellCenter = (c, r) =>
-        {
-            float v = (rowEdge[r] + rowEdge[r + 1]) * 0.5f;
-            return Proj((c + 0.5f) / Simulation.Cols, (v - 0.320f) / 0.505f);
-        };
-
-        for (int r = 0; r < Simulation.Rows; r++)
-            for (int c = 0; c < Simulation.Cols; c++)
-            {
-                var center = CellCenter(c, r);
-                float scale = 0.55f + 0.45f * r / (Simulation.Rows - 1);
-                float w = W * 0.085f * scale, h = H * 0.085f * scale;
-                var rect = new Rect(center.x - w / 2, center.y - h / 2, w, h);
-                var u = Sim.UnitAt(c, r);
-                FillRect(rect, new Color(1f, 1f, 1f, u != null ? 0.28f : 0.10f));
-                string label = Sim.Grey[c, r] ? "灰腐\n" : "";
-                if (u != null)
-                {
-                    label += CardShort(u.Card) + (u.Phased ? "·虚化" : "") + "\n" + u.Hp.ToString("0")
-                        + (u.Shield > 1 ? "+" + u.Shield.ToString("0") : "")
-                        + (u.ModG != null ? "\nG" : "") + (u.ModM != null ? " M" : "");
-                    // 血条
-                    float frac = Mathf.Clamp01((float)(u.Hp / u.MaxHp));
-                    FillRect(new Rect(rect.x + 4, rect.yMax - 8, rect.width - 8, 4), new Color(0f, 0f, 0f, 0.6f));
-                    FillRect(new Rect(rect.x + 4, rect.yMax - 8, (rect.width - 8) * frac, 4),
-                        frac > 0.5f ? ToolkitUi.Plant : ToolkitUi.Danger);
-                }
-                if (label.Length > 0) GUI.Label(rect, label, labelStyle);
-            }
-
         foreach (var e in Sim.Enemies)
         {
-            var ec = CellCenter(Mathf.Clamp((int)e.X, 0, Simulation.Cols - 1), e.Row);
-            float frac = (float)e.X - Mathf.Floor((float)e.X);
-            var ec2 = CellCenter(Mathf.Clamp((int)e.X + 1, 0, Simulation.Cols - 1), e.Row);
-            float x = Mathf.Lerp(ec.x, ec2.x, frac) - 27, y = ec.y - 20;
-            var box = new Rect(x, y + 30, 54, 32);
-            FillRect(box, new Color(0.05f, 0.05f, 0.06f, 0.85f));
-            GUI.Label(box,
-                (e.Kind == EnemyKind.Prion ? "朊粒" : e.Kind == EnemyKind.Virus ? "噬脑" : "齿轮")
-                + (e.MarkLeft > 0 ? "◎" : "") + (e.StunLeft > 0 ? "眩" : "") + "\n" + e.Hp.ToString("0"),
-                smallStyle);
-            float hpFrac = Mathf.Clamp01((float)(e.Hp / e.MaxHp));
-            FillRect(new Rect(box.x + 3, box.yMax - 6, box.width - 6, 3), new Color(0f, 0f, 0f, 0.6f));
-            FillRect(new Rect(box.x + 3, box.yMax - 6, (box.width - 6) * hpFrac, 3), ToolkitUi.Danger);
+            if (!e.Alive) continue;
+            var c = CellCenter((float)e.ColF - 0.5f, e.Row, Sim.Rows, Sim.Cols);
+            DrawLabel(c, e.Def != null ? e.Def.Name : e.TypeId, (float)(e.Hp / Math.Max(1, e.MaxHp)));
         }
     }
 
+    private void DrawLabel(Vector2 center, string text, float hpFrac)
+    {
+        var rect = new Rect(center.x - 34, center.y - 34, 68, 16);
+        GUI.Label(rect, text);
+        FillRect(new Rect(center.x - 26, center.y - 18, 52, 5), new Color(0f, 0f, 0f, 0.55f));
+        FillRect(new Rect(center.x - 26, center.y - 18, 52 * Mathf.Clamp01(hpFrac), 5),
+            hpFrac > 0.5f ? new Color(0.37f, 0.82f, 0.48f) : new Color(0.88f, 0.35f, 0.31f));
+    }
+
+    private Texture2D fillTex;
     private void FillRect(Rect r, Color c)
     {
+        if (fillTex == null) { fillTex = new Texture2D(1, 1); fillTex.SetPixel(0, 0, Color.white); fillTex.Apply(); }
         var prev = GUI.color; GUI.color = c;
-        GUI.DrawTexture(r, whiteTex);
+        GUI.DrawTexture(r, fillTex);
         GUI.color = prev;
     }
 }

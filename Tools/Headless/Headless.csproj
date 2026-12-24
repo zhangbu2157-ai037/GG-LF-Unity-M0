@@ -6,8 +6,6 @@
     <Nullable>disable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../Assets/Sim/Simulation.cs" Link="Simulation.cs" />
-    <Compile Include="../../Assets/Sim/Review.cs" Link="Review.cs" />
     <Compile Include="../../Assets/Sim/GameData.cs" Link="GameData.cs" />
     <Compile Include="../../Assets/Sim/Canonical/CanonicalSimulation.cs" Link="CanonicalSimulation.cs" />
   </ItemGroup>

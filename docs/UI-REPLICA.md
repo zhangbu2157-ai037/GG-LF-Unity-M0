@@ -1,3 +1,5 @@
+> 2026-12-24 更新：UI Toolkit 界面已改接 Canonical 模拟（卡池/资源/备战席/仓库改造/检查器/结算统计），旧 M1 数据接口删除。
+
 # GG-LF 原版 UI 复刻（Unity 原生 UI Toolkit）
 
 决策（2026-12-24）：移动端未来要支持，弃 WebView 与 IMGUI 路线，

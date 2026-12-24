@@ -1,5 +1,4 @@
 using UnityEngine;
-using GeneGearSim;
 
 // 单位 3D 模型工厂（提案版占位，待评审）：程序化低多边形模型，
 // Idle/Attack/Wounded 三姿态由参数生成，运行时按状态切换。
@@ -7,35 +6,19 @@ public static class UnitModelFactory
 {
     public enum Pose { Idle, Attack, Wounded }
 
-    public static GameObject Build(CardId card, Pose pose) { return Build(Spec(card), pose); }
-    public static GameObject Build(EnemyKind kind, Pose pose) { return Build(Spec(kind), pose); }
 
     private struct ModelSpec { public Color Main; public Color Accent; public int Kind; }
-    private static ModelSpec Spec(CardId c)
+    public static GameObject Build(string faction, Pose pose) { return Build(Spec(faction), pose); }
+    private static ModelSpec Spec(string faction)
     {
-        switch (c)
+        switch (faction)
         {
-            case CardId.SymAmp: return S(0.37f,0.82f,0.48f, 0.09f,0.23f,0.16f, 0);
-            case CardId.Sprout: return S(0.3f,0.65f,0.3f, 0.6f,0.9f,0.5f, 0);
-            case CardId.WoodWall: return S(0.45f,0.32f,0.2f, 0.3f,0.5f,0.25f, 0);
-            case CardId.PurgeSpore: return S(0.7f,0.85f,0.6f, 1f,1f,0.9f, 0);
-            case CardId.VineWeaver: return S(0.2f,0.5f,0.3f, 0.5f,0.8f,0.4f, 0);
-            case CardId.OilWell: return S(0.35f,0.35f,0.4f, 0.9f,0.6f,0.2f, 1);
-            case CardId.Infantry: return S(0.4f,0.45f,0.55f, 0.85f,0.7f,0.3f, 1);
-            case CardId.Sniper: return S(0.3f,0.35f,0.45f, 0.9f,0.3f,0.25f, 1);
-            case CardId.ElecAmp: return S(0.3f,0.4f,0.6f, 0.4f,0.8f,1f, 1);
-            case CardId.ShieldTroop: return S(0.35f,0.5f,0.65f, 0.5f,0.9f,1f, 1);
-            case CardId.SpaceAcc: return S(0.4f,0.3f,0.6f, 0.8f,0.6f,1f, 2);
-            case CardId.Marker: return S(0.45f,0.35f,0.65f, 1f,0.5f,0.8f, 2);
-            case CardId.Frequency: return S(0.35f,0.3f,0.55f, 0.6f,0.9f,1f, 2);
-            default: return S(0.5f,0.45f,0.7f, 0.9f,0.9f,1f, 2);
+            case "plant": return S(0.37f,0.82f,0.48f, 0.09f,0.23f,0.16f, 0);
+            case "human": return S(0.38f,0.66f,1f, 0.09f,0.17f,0.27f, 1);
+            case "third": return S(0.71f,0.55f,1f, 0.16f,0.11f,0.27f, 2);
+            case "chaos": return S(0.95f,0.76f,0.31f, 0.23f,0.16f,0.06f, 1);
+            default: return S(0.88f,0.35f,0.31f, 0.29f,0.09f,0.08f, 3);
         }
-    }
-    private static ModelSpec Spec(EnemyKind k)
-    {
-        if (k == EnemyKind.Prion) return S(0.55f,0.4f,0.35f, 0.8f,0.3f,0.3f, 3);
-        if (k == EnemyKind.Virus) return S(0.5f,0.3f,0.55f, 0.9f,0.4f,0.9f, 3);
-        return S(0.4f,0.38f,0.35f, 0.85f,0.65f,0.3f, 3);
     }
     private static ModelSpec S(float r,float g,float b,float r2,float g2,float b2,int kind)
     { return new ModelSpec{Main=new Color(r,g,b), Accent=new Color(r2,g2,b2), Kind=kind}; }
